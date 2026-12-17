@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { requireAdmin } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { ensureProductSku, ensureProductSlug } from "@/lib/utils";
+import { resolveProductIdentifiers } from "@/lib/services/product-identifiers";
 import { productSchema } from "@/lib/validators/catalog";
 
 export async function GET() {
@@ -21,10 +21,16 @@ export async function POST(request: Request) {
   const rawNameEn = typeof body.nameEn === "string" ? body.nameEn.trim() : "";
   const resolvedName = rawNameEn || rawNameKa || (typeof body.brand === "string" ? body.brand.trim() : "") || "product";
   const resolvedBrand = typeof body.brand === "string" ? body.brand.trim() : "";
+  const identifiers = await resolveProductIdentifiers({
+    slug: body.slug,
+    sku: body.sku,
+    name: resolvedName,
+    brand: resolvedBrand
+  });
   const payload = {
     ...body,
-    slug: ensureProductSlug(typeof body.slug === "string" ? body.slug : "", resolvedName),
-    sku: ensureProductSku(typeof body.sku === "string" ? body.sku : "", resolvedBrand, resolvedName),
+    slug: identifiers.slug,
+    sku: identifiers.sku,
     nameKa:
       typeof body.nameKa === "string" && body.nameKa.trim()
         ? body.nameKa.trim()
@@ -100,7 +106,10 @@ export async function POST(request: Request) {
     return NextResponse.json(product, { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return NextResponse.json({ message: "Product slug or SKU already exists" }, { status: 409 });
+      return NextResponse.json(
+        { message: "ეს მისამართი (slug) ან SKU უკვე გამოყენებულია. სცადე თავიდან შენახვა. / Slug or SKU already in use, please save again." },
+        { status: 409 }
+      );
     }
 
     return NextResponse.json({ message: "Failed to save product" }, { status: 500 });

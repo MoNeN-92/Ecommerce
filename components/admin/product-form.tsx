@@ -209,6 +209,8 @@ export function ProductForm({
   const [manualImageUrl, setManualImageUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const slugEditedRef = useRef(Boolean(product?.slug));
+  // Slug is generated from the name; the field is locked until the admin chooses to edit it.
+  const [slugUnlocked, setSlugUnlocked] = useState(false);
   const skuEditedRef = useRef(Boolean(product?.sku));
 
   useEffect(() => {
@@ -437,14 +439,47 @@ export function ProductForm({
     <div className="space-y-5 rounded-[2rem] border border-border bg-white p-6 shadow-soft">
       <div className="grid gap-4 md:grid-cols-2">
         <Field label={labels.slug}>
-          <Input
-            placeholder={placeholders.slug}
-            value={form.slug}
-            onChange={(event) => {
-              slugEditedRef.current = event.target.value.trim().length > 0;
-              setForm({ ...form, slug: event.target.value });
-            }}
-          />
+          <div className="flex gap-2">
+            <Input
+              placeholder={locale === "ka" ? "ავტომატურად შეივსება დასახელებიდან" : "Filled in automatically from the name"}
+              value={form.slug}
+              readOnly={!slugUnlocked}
+              className={!slugUnlocked ? "bg-slate-50 text-slate-500" : undefined}
+              onChange={(event) => {
+                // Normalize as you type (Georgian → Latin, spaces → "-"), but keep a trailing "-"
+                // so the next word can be typed. The server makes the final value unique.
+                const raw = event.target.value;
+                const cleaned = slugify(raw);
+                const value = cleaned && /[-\s]$/.test(raw) ? `${cleaned}-` : cleaned;
+                slugEditedRef.current = value.trim().length > 0;
+                setForm({ ...form, slug: value });
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (slugUnlocked) {
+                  // Back to automatic: regenerate from the current name.
+                  slugEditedRef.current = false;
+                  setForm({ ...form, slug: slugify(form.nameEn.trim() || form.nameKa.trim()) });
+                }
+                setSlugUnlocked(!slugUnlocked);
+              }}
+              className="shrink-0 rounded-xl border border-border px-3 text-xs font-medium text-slate-600 hover:border-slate-400"
+            >
+              {slugUnlocked ? (locale === "ka" ? "ავტომატური" : "Auto") : locale === "ka" ? "შეცვლა" : "Edit"}
+            </button>
+          </div>
+          <span className="block text-xs text-slate-500">
+            {form.slug ? `jokershops.net/ka/product/${form.slug}` : locale === "ka" ? "ჩაწერე დასახელება ქვემოთ" : "Type the product name below"}
+            {product && slugUnlocked
+              ? locale === "ka"
+                ? " · ყურადღება: შეცვლა ძველ ბმულს (რეკლამებში, Google-ში) გააფუჭებს."
+                : " · Note: changing it breaks old links (ads, Google)."
+              : locale === "ka"
+                ? " · თუ ასეთი უკვე არსებობს, ბოლოში ავტომატურად დაემატება -2."
+                : " · If it already exists, -2 is added automatically."}
+          </span>
         </Field>
         <Field label={labels.sku}>
           <Input

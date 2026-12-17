@@ -15,11 +15,11 @@ export async function GET() {
       }
     );
   } catch (error) {
+    console.error("[health] database check failed", error);
     return NextResponse.json(
       {
         ok: false,
-        database: "down",
-        error: error instanceof Error ? error.message : "Unknown database error"
+        database: "down"
       },
       {
         status: 503

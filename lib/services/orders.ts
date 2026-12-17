@@ -439,6 +439,27 @@ export async function syncOrderPaymentWithBog(where: { orderId?: string; bogOrde
 
   if (!data) return order;
 
+  // A rejected/expired payment or a refund frees the reserved items. Done once, atomically:
+  // only the request that actually moves the order out of PENDING/PAID restores stock.
+  const releasesStock =
+    (key === "rejected" && order.paymentStatus === PaymentStatus.PENDING) ||
+    (key === "refunded" && order.status !== OrderStatus.CANCELLED);
+
+  if (releasesStock) {
+    return prisma.$transaction(async (tx) => {
+      const claimed = await tx.order.updateMany({
+        where: { id: order.id, paymentStatus: order.paymentStatus, status: order.status },
+        data: key === "refunded" ? { paymentStatus: PaymentStatus.REFUNDED, status: OrderStatus.CANCELLED } : { paymentStatus: PaymentStatus.FAILED, status: OrderStatus.CANCELLED }
+      });
+      if (claimed.count === 1) {
+        for (const item of order.items) {
+          await tx.product.update({ where: { id: item.productId }, data: { stock: { increment: item.quantity } } });
+        }
+      }
+      return tx.order.update({ where: { id: order.id }, data: { notes: data.notes ?? order.notes }, include: { items: true } });
+    });
+  }
+
   return prisma.order.update({ where: { id: order.id }, data, include: { items: true } });
 }
 

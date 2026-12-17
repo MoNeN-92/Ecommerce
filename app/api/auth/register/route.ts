@@ -1,12 +1,13 @@
 import { hash } from "bcryptjs";
 import { NextResponse } from "next/server";
 import { getRoleForEmail } from "@/lib/auth/admin-allowlist";
+import { isSuperAdminEmail } from "@/lib/auth/roles";
 import { prisma } from "@/lib/db/prisma";
-import { getClientIp, rateLimit } from "@/lib/rate-limit";
+import { getRequestIp, rateLimit } from "@/lib/rate-limit";
 import { registerSchema } from "@/lib/validators/auth";
 
 export async function POST(request: Request) {
-  const ip = getClientIp(request.headers.get("x-forwarded-for"));
+  const ip = getRequestIp(request.headers);
   const limited = rateLimit(`register:${ip}`, 10);
 
   if (!limited.success) {
@@ -24,7 +25,8 @@ export async function POST(request: Request) {
     where: { email: parsed.data.email }
   });
 
-  if (existing) {
+  // The super-admin email gets full rights by address alone — it must never be claimable via sign-up.
+  if (existing || isSuperAdminEmail(parsed.data.email)) {
     return NextResponse.json({ message: "Email already exists" }, { status: 409 });
   }
 

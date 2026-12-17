@@ -33,9 +33,18 @@ function stripLocaleFromPath(path: string, locale: Locale) {
 function buildLanguageAlternates(path: string, locale: Locale) {
   const sharedPath = stripLocaleFromPath(path, locale);
 
-  return Object.fromEntries(
-    SUPPORTED_LOCALES.map((entry) => [entry, buildAbsoluteUrl(`/${entry}${sharedPath}`)])
-  );
+  return {
+    ...Object.fromEntries(SUPPORTED_LOCALES.map((entry) => [entry, buildAbsoluteUrl(`/${entry}${sharedPath}`)])),
+    "x-default": buildAbsoluteUrl(`/ka${sharedPath}`)
+  };
+}
+
+/** Search engines show ~155 characters; long product descriptions get cut mid-word otherwise. */
+function clampDescription(value: string, max = 158) {
+  const clean = value.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 20))}…`;
 }
 
 type MetadataOptions = {
@@ -83,7 +92,7 @@ export function buildBaseMetadata(locale: Locale): Metadata {
     locale,
     title: SITE_NAME,
     description,
-    eyebrow: locale === "ka" ? "ტექნიკის ონლაინ მაღაზია" : "Electronics store"
+    eyebrow: locale === "ka" ? "პროექტორების მაღაზია" : "Projector store"
   });
 
   return {
@@ -97,11 +106,11 @@ export function buildBaseMetadata(locale: Locale): Metadata {
     authors: [{ name: COMPANY_NAME }],
     creator: COMPANY_NAME,
     publisher: COMPANY_NAME,
-    category: "technology",
+    category: "shopping",
     keywords:
       locale === "ka"
-        ? ["ტექნიკა", "ელექტრონიკა", "ონლაინ მაღაზია", "გაჯეტები", "აქსესუარები", "საქართველო"]
-        : ["electronics", "gadgets", "accessories", "online store", "Georgia", "tech shop"],
+        ? ["პროექტორი", "პროექტორები", "სახლის კინო", "პროექტორი განვადებით", "პროექტორის ფასი", "საქართველო"]
+        : ["projector", "projectors Georgia", "home cinema", "projector installments", "projector price", "Tbilisi"],
     alternates: {
       canonical: buildAbsoluteUrl(`/${locale}`),
       languages: buildLanguageAlternates(`/${locale}`, locale)
@@ -144,13 +153,16 @@ export function buildPageMetadata({
   images,
   noIndex = false
 }: MetadataOptions): Metadata {
+  description = clampDescription(description);
   const ogImage = buildOgImageUrl({
     locale,
     title,
     description,
     eyebrow: SITE_NAME
   });
-  const allImages = [ogImage, ...(images ?? [])];
+  // Facebook/Instagram use the first image: for products that should be the real product photo.
+  const productImages = (images ?? []).filter((image) => /^https?:\/\//.test(image) || image.startsWith("/"));
+  const allImages = [...productImages.slice(0, 3).map((image) => (image.startsWith("/") ? buildAbsoluteUrl(image) : image)), ogImage];
 
   return {
     title,
