@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { Menu, Phone, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
 import type { Session } from "next-auth";
 import { AuthLink } from "@/components/layout/auth-link";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
@@ -32,7 +34,22 @@ const LINKS = {
 
 export function MobileMenu({ locale, session }: { locale: "ka" | "en"; session: Session | null }) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
   const canAccessAdmin = isAdminLike(getSessionRole(session));
+
+  // Close the menu after navigation (e.g. #installments link on the same page).
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    if (open) setOpen(false);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -53,10 +70,13 @@ export function MobileMenu({ locale, session }: { locale: "ka" | "en"; session: 
         {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
       </button>
 
-      {open ? (
-        <div className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)}>
+      {/* Portal to <body>: the sticky header uses backdrop-filter, which would otherwise trap
+          this fixed overlay inside the 64px header and make it invisible. */}
+      {open && typeof document !== "undefined"
+        ? createPortal(
+        <div className="fixed inset-0 z-[60] bg-ink/40 backdrop-blur-sm lg:hidden" role="dialog" aria-modal="true" onClick={() => setOpen(false)}>
           <div
-            className="absolute inset-y-0 right-0 flex w-[88%] max-w-sm flex-col bg-white p-5 shadow-2xl"
+            className="absolute inset-y-0 right-0 flex w-[88%] max-w-sm flex-col overflow-y-auto bg-white p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-4">
@@ -106,8 +126,10 @@ export function MobileMenu({ locale, session }: { locale: "ka" | "en"; session: 
               </div>
             </div>
           </div>
-        </div>
-      ) : null}
+        </div>,
+            document.body
+          )
+        : null}
     </>
   );
 }
