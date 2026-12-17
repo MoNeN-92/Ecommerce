@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Banknote, CalendarClock, CreditCard, Loader2, Lock } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { InstallmentBankLogo } from "@/components/shared/installment-bank-logo";
 import { RemoteImage } from "@/components/ui/remote-image";
@@ -12,16 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { trackEvent } from "@/lib/analytics/track";
-import {
-  DEFAULT_INSTALLMENT_BANK,
-  DEFAULT_INSTALLMENT_MONTHS,
-  INSTALLMENT_MONTH_OPTIONS,
-  estimateMonthlyPayment
-} from "@/lib/installment-banks";
+import { DEFAULT_INSTALLMENT_BANK, estimateMonthlyPayment } from "@/lib/installment-banks";
+import { loadBogSdk } from "@/lib/payments/bog-sdk";
 import { cn, formatCurrency, getLocaleCurrency } from "@/lib/utils";
 import { useCartStore } from "@/store/cart-store";
 
-type PaymentMethod = "stripe" | "installment" | "cash";
+type PaymentMethod = "card" | "installment" | "cash";
 
 const CITIES = ["Tbilisi", "Batumi", "Kutaisi", "Rustavi", "Zugdidi", "Gori", "Telavi", "Poti", "Other"] as const;
 const CITY_KA: Record<(typeof CITIES)[number], string> = {
@@ -38,10 +34,13 @@ const CITY_KA: Record<(typeof CITIES)[number], string> = {
 
 export function CheckoutForm({
   locale,
-  user
+  user,
+  bogClientId
 }: {
   locale: "ka" | "en";
   user?: { name?: string | null; email?: string | null; phone?: string | null } | null;
+  /** BOG "Public Key" — enables the installment calculator. */
+  bogClientId?: string | null;
 }) {
   const ka = locale === "ka";
   const currency = getLocaleCurrency(locale);
@@ -51,8 +50,13 @@ export function CheckoutForm({
   const pricing = useCartStore((state) => state.pricing);
 
   const mounted = useHydrated();
-  const [selectedMethod, setMethod] = useState<PaymentMethod>("stripe");
-  const [months, setMonths] = useState<number>(DEFAULT_INSTALLMENT_MONTHS);
+  // Initial method comes from ?method=… (product page buttons). The form only renders after hydration,
+  // so reading window here does not cause a hydration mismatch.
+  const [selectedMethod, setMethod] = useState<PaymentMethod>(() => {
+    if (typeof window === "undefined") return "card";
+    const fromUrl = new URLSearchParams(window.location.search).get("method");
+    return fromUrl === "cash" || fromUrl === "installment" ? fromUrl : "card";
+  });
   const [contact, setContact] = useState({ name: user?.name ?? "", phone: user?.phone ?? "", email: user?.email ?? "" });
   const [city, setCity] = useState<(typeof CITIES)[number]>("Tbilisi");
   const [otherCity, setOtherCity] = useState("");
@@ -62,17 +66,9 @@ export function CheckoutForm({
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const fromUrl = params.get("method");
-    if (fromUrl === "stripe" || fromUrl === "cash" || fromUrl === "installment") {
-      setMethod(fromUrl);
-    }
-  }, []);
-
   const isTbilisi = city === "Tbilisi";
   // Pay-on-delivery is only offered in Tbilisi.
-  const method: PaymentMethod = !isTbilisi && selectedMethod === "cash" ? "stripe" : selectedMethod;
+  const method: PaymentMethod = !isTbilisi && selectedMethod === "cash" ? "card" : selectedMethod;
 
   const errors = useMemo(() => {
     const list: Record<string, string> = {};
@@ -86,10 +82,10 @@ export function CheckoutForm({
 
   const methods: Array<{ id: PaymentMethod; icon: typeof CreditCard; title: string; text: string; disabled?: boolean }> = [
     {
-      id: "stripe",
+      id: "card",
       icon: CreditCard,
       title: ka ? "ბარათით გადახდა" : "Pay by card",
-      text: ka ? "Visa / Mastercard, დაცული გადახდა" : "Visa / Mastercard, secure payment"
+      text: ka ? "Visa / Mastercard, საქართველოს ბანკის დაცული გვერდი" : "Visa / Mastercard via Bank of Georgia's secure page"
     },
     {
       id: "installment",
@@ -106,14 +102,11 @@ export function CheckoutForm({
     }
   ];
 
-  const submit = async () => {
-    setTouched(true);
-    if (!items.length || Object.keys(errors).length) return;
+  type CheckoutResponse = { order: { id: string }; paymentUrl?: string | null; paymentOrderId?: string | null };
 
-    setLoading(true);
-    setError(null);
+  /** Creates the order on our server (and the BOG payment order). Returns null on error. */
+  const placeOrder = async (loan?: { month: number; type: string }): Promise<CheckoutResponse | null> => {
     const cityValue = city === "Other" ? otherCity.trim() : city;
-
     try {
       const response = await fetch("/api/checkout", {
         method: "POST",
@@ -123,7 +116,8 @@ export function CheckoutForm({
           items: items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
           paymentProvider: method,
           installmentBank: method === "installment" ? DEFAULT_INSTALLMENT_BANK : undefined,
-          installmentMonths: method === "installment" ? months : undefined,
+          installmentMonths: loan?.month,
+          installmentLoanType: loan?.type,
           shippingAddress: {
             fullName: contact.name.trim(),
             phone: contact.phone.trim(),
@@ -147,7 +141,7 @@ export function CheckoutForm({
               ? data.message
               : "Checkout failed. Please check your details or call us."
         );
-        return;
+        return null;
       }
 
       trackEvent("Purchase", {
@@ -155,19 +149,79 @@ export function CheckoutForm({
         contentIds: items.map((item) => item.productId),
         numItems: pricing.count
       });
-      clear();
-
-      if (data.paymentUrl) {
-        window.location.href = data.paymentUrl;
-        return;
-      }
-
-      router.push(`/${locale}/order-confirmation/${data.order.id}`);
+      return data as CheckoutResponse;
     } catch {
       setError(ka ? "კავშირის შეცდომა. სცადე თავიდან." : "Network error. Please try again.");
-    } finally {
-      setLoading(false);
+      return null;
     }
+  };
+
+  const goToResult = (data: CheckoutResponse) => {
+    clear();
+    if (data.paymentUrl) {
+      window.location.href = data.paymentUrl;
+      return;
+    }
+    router.push(`/${locale}/order-confirmation/${data.order.id}`);
+  };
+
+  /** Installment: the BOG calculator lets the customer pick a term, then we create the order with it. */
+  const startInstallment = async () => {
+    if (!bogClientId) return false;
+    let sdk;
+    try {
+      sdk = await loadBogSdk(bogClientId);
+    } catch (sdkError) {
+      console.warn("BOG SDK unavailable, falling back to the bank's payment page", sdkError);
+      return false;
+    }
+
+    sdk.Calculator.open({
+      amount: Math.round(pricing.total * 100) / 100,
+      bnpl: false,
+      onClose: () => setLoading(false),
+      onRequest: (selected, successCb, closeCb) => {
+        void (async () => {
+          const data = await placeOrder({ month: selected.month, type: selected.discount_code });
+          if (!data) {
+            closeCb();
+            setLoading(false);
+            return;
+          }
+          clear();
+          if (data.paymentOrderId) {
+            successCb(data.paymentOrderId);
+          } else {
+            // BOG order could not be created — the order is saved, show the confirmation page.
+            closeCb();
+            goToResult(data);
+          }
+        })();
+      },
+      onComplete: () => {
+        // The SDK redirects to redirect_urls.success (our confirmation page).
+      }
+    });
+    return true;
+  };
+
+  const submit = async () => {
+    setTouched(true);
+    if (!items.length || Object.keys(errors).length) return;
+
+    setLoading(true);
+    setError(null);
+
+    if (method === "installment" && (await startInstallment())) {
+      return; // loading is reset by the calculator callbacks
+    }
+
+    const data = await placeOrder();
+    if (data) {
+      goToResult(data);
+      return;
+    }
+    setLoading(false);
   };
 
   if (!mounted) {
@@ -191,7 +245,7 @@ export function CheckoutForm({
   const submitLabel =
     method === "installment"
       ? ka
-        ? "განვადების განაცხადის გაგზავნა"
+        ? "განვადების ვადის არჩევა"
         : "Continue to installment"
       : method === "cash"
         ? ka
@@ -312,30 +366,15 @@ export function CheckoutForm({
 
           {method === "installment" ? (
             <div className="mt-4 rounded-xl border border-bog/30 bg-[#fff6ee] p-4">
-              <label className="mb-1.5 block text-sm font-medium text-ink">{ka ? "სასურველი ვადა" : "Preferred term"}</label>
-              <div className="flex flex-wrap gap-2">
-                {INSTALLMENT_MONTH_OPTIONS.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    onClick={() => setMonths(option)}
-                    className={cn(
-                      "rounded-lg border px-3 py-2 text-sm font-semibold transition",
-                      months === option ? "border-bog bg-bog text-white" : "border-border bg-white text-ink hover:border-bog/50"
-                    )}
-                  >
-                    {option} {ka ? "თვე" : "mo"}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-3 text-sm text-ink">
-                {ka ? "სავარაუდოდ" : "Approx."} <strong>~{formatCurrency(estimateMonthlyPayment(pricing.total, months), currency)}</strong>{" "}
-                {ka ? "თვეში" : "per month"}
+              <p className="text-sm text-ink">
+                {ka ? "სავარაუდოდ თვეში" : "From approx."}{" "}
+                <strong>~{formatCurrency(estimateMonthlyPayment(pricing.total), currency)}</strong>
+                {ka ? "-დან" : " per month"}
               </p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">
+              <p className="mt-1 text-xs leading-5 text-slate-600">
                 {ka
-                  ? "ზუსტ თანხას და პირობებს საქართველოს ბანკი განსაზღვრავს განაცხადის განხილვისას."
-                  : "The exact amount and terms are set by Bank of Georgia when reviewing your application."}
+                  ? "შემდეგ ფანჯარაში საქართველოს ბანკის კალკულატორში აირჩევ ვადას და ნახავ ზუსტ ყოველთვიურ გადასახადს. განაცხადი ონლაინ ივსება, ბანკში მისვლა არ გჭირდება."
+                  : "Next, Bank of Georgia's calculator lets you pick a term and see the exact monthly payment. You apply online, no branch visit needed."}
               </p>
             </div>
           ) : null}

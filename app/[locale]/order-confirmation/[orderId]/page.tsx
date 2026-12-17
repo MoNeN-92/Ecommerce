@@ -5,7 +5,8 @@ import { getAuthSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { normalizeLocale } from "@/lib/i18n/config";
 import { buildNoIndexMetadata } from "@/lib/seo/metadata";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, XCircle } from "lucide-react";
+import { syncOrderPaymentWithBog } from "@/lib/services/orders";
 import { SITE_PHONE, SITE_PHONE_DISPLAY } from "@/lib/site";
 import { formatCurrency, getLocaleCurrency } from "@/lib/utils";
 
@@ -16,13 +17,14 @@ export default async function OrderConfirmationPage({
   searchParams
 }: {
   params: Promise<{ locale: string; orderId: string }>;
-  searchParams?: Promise<{ token?: string }>;
+  searchParams?: Promise<{ token?: string; payment?: string }>;
 }) {
   const { locale, orderId } = await params;
-  const token = (await searchParams)?.token;
+  const query = await searchParams;
+  const token = query?.token;
   const normalized = normalizeLocale(locale);
   const session = await getAuthSession();
-  const order = await prisma.order.findUnique({
+  let order = await prisma.order.findUnique({
     where: { id: orderId },
     include: { items: true, shippingAddress: true }
   });
@@ -38,10 +40,27 @@ export default async function OrderConfirmationPage({
     notFound();
   }
 
+  // Customer just came back from the bank — fetch the real status right away (the callback may arrive later).
+  if (order.stripeSessionId && order.paymentStatus === "PENDING") {
+    try {
+      await syncOrderPaymentWithBog({ orderId: order.id });
+      order = (await prisma.order.findUnique({ where: { id: orderId }, include: { items: true, shippingAddress: true } })) ?? order;
+    } catch (error) {
+      console.error("[order-confirmation] BOG sync failed", error);
+    }
+  }
+
+  const isOnline = order.paymentProvider === "card" || order.paymentProvider === "stripe" || order.paymentProvider === "installment";
+  const failed = isOnline && (order.paymentStatus === "FAILED" || (query?.payment === "failed" && order.paymentStatus !== "PAID"));
+
   const ka = normalized === "ka";
   const currency = getLocaleCurrency(normalized);
   const nextStep =
-    order.paymentProvider === "installment"
+    order.paymentProvider === "installment" && order.paymentStatus === "PAID"
+      ? ka
+        ? "განვადება დამტკიცდა. ოპერატორი დაგიკავშირდება მიწოდების დასაზუსტებლად."
+        : "Your installment was approved. We will contact you to arrange delivery."
+      : order.paymentProvider === "installment"
       ? ka
         ? "განვადების განაცხადი მიღებულია. ჩვენი ოპერატორი მალე დაგიკავშირდება საქართველოს ბანკის განაცხადის დასასრულებლად."
         : "Your installment request was received. We will contact you shortly to complete the Bank of Georgia application."
@@ -60,14 +79,34 @@ export default async function OrderConfirmationPage({
   return (
     <div className="container-shell py-12 sm:py-16">
       <div className="mx-auto max-w-2xl rounded-3xl border border-border bg-white p-6 sm:p-10">
-        <div className="grid h-14 w-14 place-items-center rounded-full bg-green-100">
-          <CheckCircle2 className="h-8 w-8 text-green-600" />
-        </div>
-        <h1 className="mt-5 font-display text-3xl font-bold tracking-tight text-ink">{ka ? "მადლობა, შეკვეთა მიღებულია!" : "Thank you, order received!"}</h1>
+        {failed ? (
+          <div className="grid h-14 w-14 place-items-center rounded-full bg-red-100">
+            <XCircle className="h-8 w-8 text-red-600" />
+          </div>
+        ) : (
+          <div className="grid h-14 w-14 place-items-center rounded-full bg-green-100">
+            <CheckCircle2 className="h-8 w-8 text-green-600" />
+          </div>
+        )}
+        <h1 className="mt-5 font-display text-3xl font-bold tracking-tight text-ink">
+          {failed
+            ? ka
+              ? "გადახდა ვერ შესრულდა"
+              : "Payment was not completed"
+            : ka
+              ? "მადლობა, შეკვეთა მიღებულია!"
+              : "Thank you, order received!"}
+        </h1>
         <p className="mt-2 text-sm text-slate-500">
           {ka ? "შეკვეთის ნომერი" : "Order number"}: <span className="font-semibold text-ink">{order.orderNumber}</span>
         </p>
-        <p className="mt-5 rounded-xl bg-slate-100 px-4 py-3 text-sm leading-6 text-slate-700">{nextStep}</p>
+        <p className={`mt-5 rounded-xl px-4 py-3 text-sm leading-6 ${failed ? "bg-red-50 text-red-800" : "bg-slate-100 text-slate-700"}`}>
+          {failed
+            ? ka
+              ? "თანხა არ ჩამოგეჭრა. შეკვეთა შენახულია: დაგვირეკე და დაგეხმარებით დასრულებაში, ან სცადე თავიდან."
+              : "You were not charged. Your order is saved: call us and we'll help you finish, or try again."
+            : nextStep}
+        </p>
 
         <ul className="mt-6 divide-y divide-border border-y border-border">
           {order.items.map((item) => (

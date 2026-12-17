@@ -4,6 +4,7 @@ import { sendOrderConfirmationEmail } from "@/lib/email";
 import { normalizeImageUrl } from "@/lib/images";
 import type { Locale } from "@/lib/i18n/config";
 import { createPaymentSession } from "@/lib/payments";
+import { getBogReceipt, isBogConfigured } from "@/lib/payments/providers/bog";
 import { manualInvoiceSchema } from "@/lib/validators/admin-orders";
 import { checkoutSchema } from "@/lib/validators/checkout";
 import { generateConfirmationToken, generateOrderNumber } from "@/lib/utils";
@@ -83,7 +84,7 @@ export async function createOrder(input: unknown, userId?: string | null) {
   const normalizedNotes = [
     parsed.notes,
     parsed.paymentProvider === "installment"
-      ? `Installment request: ${parsed.installmentBank ?? "bank not selected"}, ${parsed.installmentMonths ?? 12} months`
+      ? `Installment: ${parsed.installmentBank ?? "Bank of Georgia"}${parsed.installmentMonths ? `, ${parsed.installmentMonths} months` : ""}`
       : null
   ]
     .filter(Boolean)
@@ -201,7 +202,12 @@ export async function createOrder(input: unknown, userId?: string | null) {
       orderNumber: orderWithItems.orderNumber,
       confirmationToken,
       paymentProvider: orderWithItems.paymentProvider,
+      total: Number(orderWithItems.total),
+      shipping: Number(orderWithItems.shipping),
+      discount: Number(orderWithItems.discount),
+      buyer: { fullName: parsed.shippingAddress.fullName, phone: parsed.shippingAddress.phone },
       items: orderWithItems.items.map((item) => ({
+        productId: item.productId,
         nameKa: item.nameKa,
         nameEn: item.nameEn,
         quantity: item.quantity,
@@ -210,7 +216,11 @@ export async function createOrder(input: unknown, userId?: string | null) {
       }))
     },
     baseUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-    locale: parsed.locale as Locale
+    locale: parsed.locale as Locale,
+    loan:
+      parsed.paymentProvider === "installment" && parsed.installmentLoanType && parsed.installmentMonths
+        ? { type: parsed.installmentLoanType, month: parsed.installmentMonths }
+        : undefined
   });
 
   if (paymentSession.externalId) {
@@ -234,7 +244,10 @@ export async function createOrder(input: unknown, userId?: string | null) {
 
   return {
     order: orderWithItems,
-    paymentUrl: paymentSession.url
+    paymentUrl: paymentSession.url,
+    /** BOG order id — needed by the installment calculator (successCb). null if no online payment was created. */
+    paymentOrderId: paymentSession.externalId,
+    onlinePayment: paymentSession.online
   };
 }
 
@@ -388,4 +401,59 @@ export async function markOrderPaidBySession(sessionId: string) {
       status: OrderStatus.PAID
     }
   });
+}
+
+/**
+ * Pulls the authoritative payment status from Bank of Georgia and updates the order.
+ * Used by the BOG callback and when the customer returns to the confirmation page.
+ * Never trusts data sent by the browser or the callback body.
+ */
+export async function syncOrderPaymentWithBog(where: { orderId?: string; bogOrderId?: string }) {
+  if (!isBogConfigured()) return null;
+
+  const order = await prisma.order.findFirst({
+    where: where.orderId ? { id: where.orderId } : { stripeSessionId: where.bogOrderId },
+    include: { items: true }
+  });
+
+  if (!order?.stripeSessionId) return order;
+  if (order.paymentStatus === PaymentStatus.REFUNDED) return order;
+
+  const receipt = await getBogReceipt(order.stripeSessionId);
+  const key = receipt.order_status?.key;
+  const paidAmount = Number(receipt.purchase_units?.transfer_amount ?? receipt.purchase_units?.request_amount ?? 0);
+  const expected = Number(order.total);
+
+  let data: Prisma.OrderUpdateInput | null = null;
+
+  if (key === "completed") {
+    if (Math.abs(paidAmount - expected) > 0.01) {
+      console.error("[bog] amount mismatch", { order: order.orderNumber, paidAmount, expected });
+      data = { notes: appendNote(order.notes, `BOG: amount mismatch, paid ${paidAmount} GEL, expected ${expected} GEL`) };
+    } else if (order.paymentStatus !== PaymentStatus.PAID) {
+      data = {
+        paymentStatus: PaymentStatus.PAID,
+        status: order.status === OrderStatus.PENDING ? OrderStatus.PAID : order.status,
+        notes: appendNote(order.notes, `BOG: paid via ${receipt.payment_detail?.transfer_method?.key ?? "unknown"}`)
+      };
+    }
+  } else if (key === "rejected" && order.paymentStatus === PaymentStatus.PENDING) {
+    data = {
+      paymentStatus: PaymentStatus.FAILED,
+      notes: appendNote(order.notes, `BOG: rejected (${receipt.reject_reason ?? "unknown"})`)
+    };
+  } else if (key === "refunded") {
+    data = { paymentStatus: PaymentStatus.REFUNDED, status: OrderStatus.CANCELLED };
+  } else if (key === "refunded_partially") {
+    data = { notes: appendNote(order.notes, "BOG: partially refunded") };
+  }
+
+  if (!data) return order;
+
+  return prisma.order.update({ where: { id: order.id }, data, include: { items: true } });
+}
+
+function appendNote(existing: string | null, line: string) {
+  if (existing?.includes(line)) return existing;
+  return [existing, line].filter(Boolean).join("\n");
 }

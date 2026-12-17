@@ -24,11 +24,17 @@ export const addressSchema = z.object({
 export const checkoutSchema = z.object({
   locale: z.enum(["ka", "en"]).default("ka"),
   items: z.array(cartLineSchema).min(1),
-  paymentProvider: z.enum(["stripe", "cash", "installment"]).default("stripe"),
+  // "stripe" is accepted for old clients and stored as "card".
+  paymentProvider: z
+    .enum(["card", "stripe", "cash", "installment"])
+    .default("card")
+    .transform((value) => (value === "stripe" ? "card" : value)),
   shippingAddress: addressSchema,
   billingAddress: addressSchema.optional(),
   installmentBank: z.string().max(80).optional(),
-  installmentMonths: z.coerce.number().int().min(3).max(36).optional(),
+  installmentMonths: z.coerce.number().int().min(3).max(60).optional(),
+  /** discount_code returned by the BOG installment calculator */
+  installmentLoanType: z.string().min(1).max(80).optional(),
   guest: z
     .object({
       name: z.string().min(2),

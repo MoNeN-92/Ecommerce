@@ -18,6 +18,14 @@ function paymentLabel(value: string, locale: "ka" | "en") {
     return locale === "ka" ? "ბანკით გადარიცხვა" : "Bank transfer";
   }
 
+  if (value === "card" || value === "stripe") {
+    return locale === "ka" ? "ბარათით (საქართველოს ბანკი)" : "Card (Bank of Georgia)";
+  }
+
+  if (value === "installment") {
+    return locale === "ka" ? "განვადება (საქართველოს ბანკი)" : "Installment (Bank of Georgia)";
+  }
+
   return locale === "ka" ? "ნაღდი" : "Cash";
 }
 

@@ -58,7 +58,7 @@ export function ProductActions({
     window.setTimeout(() => setAdded(false), 2200);
   };
 
-  const beginCheckout = (method: "stripe" | "installment") => {
+  const beginCheckout = (method: "card" | "installment") => {
     // "Buy now" should check out exactly this product, not whatever else is in the cart.
     const alreadyInCart = useCartStore.getState().items.some((item) => item.productId === product.id);
     if (!alreadyInCart) addItem(cartPayload);
@@ -86,7 +86,7 @@ export function ProductActions({
               {ka ? "განვადება" : "Installment"}
             </Button>
           ) : null}
-          <Button variant="primary" disabled={!inStock} onClick={() => beginCheckout("stripe")} className="px-5">
+          <Button variant="primary" disabled={!inStock} onClick={() => beginCheckout("card")} className="px-5">
             {ka ? "ყიდვა" : "Buy"}
           </Button>
         </div>
@@ -96,7 +96,7 @@ export function ProductActions({
 
   return (
     <div className="grid gap-3">
-      <Button size="lg" variant="primary" disabled={!inStock} onClick={() => beginCheckout("stripe")} className="w-full">
+      <Button size="lg" variant="primary" disabled={!inStock} onClick={() => beginCheckout("card")} className="w-full">
         {inStock ? (ka ? "ყიდვა ახლავე" : "Buy now") : ka ? "ამოწურულია" : "Out of stock"}
       </Button>
 
