@@ -60,7 +60,7 @@ export default async function AdminInvoicePage({
       <Card className="invoice-document space-y-8">
         <div className="grid gap-6 md:grid-cols-2">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">JOKER STORE</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">JOKER SHOPS</p>
             <div className="mt-3 space-y-1 text-sm text-slate-600">
               <p>{COMPANY_NAME}</p>
               <p>
@@ -93,7 +93,8 @@ export default async function AdminInvoicePage({
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-[1.5rem] border border-border">
+        <div className="overflow-x-auto rounded-2xl border border-border">
+          <div className="min-w-[560px]">
           <div className="grid grid-cols-[1.8fr_120px_140px_160px] gap-3 bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
             <span>{messages.orders.product}</span>
             <span>SKU</span>
@@ -110,6 +111,7 @@ export default async function AdminInvoicePage({
               </div>
             ))}
           </div>
+          </div>
         </div>
 
         <div className="ml-auto max-w-sm space-y-3 rounded-[1.5rem] border border-border bg-slate-50 p-5">
@@ -117,10 +119,18 @@ export default async function AdminInvoicePage({
             <span>{messages.orders.subtotal}</span>
             <span>{formatCurrency(order.subtotal.toNumber(), getLocaleCurrency(locale))}</span>
           </div>
-          <div className="flex items-center justify-between text-sm text-slate-600">
-            <span>Discount</span>
-            <span>{formatCurrency(order.discount.toNumber(), getLocaleCurrency(locale))}</span>
-          </div>
+          {order.discount.toNumber() > 0 ? (
+            <div className="flex items-center justify-between text-sm text-slate-600">
+              <span>{locale === "ka" ? "ფასდაკლება" : "Discount"}</span>
+              <span>-{formatCurrency(order.discount.toNumber(), getLocaleCurrency(locale))}</span>
+            </div>
+          ) : null}
+          {order.shipping.toNumber() > 0 ? (
+            <div className="flex items-center justify-between text-sm text-slate-600">
+              <span>{locale === "ka" ? "მიწოდება" : "Delivery"}</span>
+              <span>{formatCurrency(order.shipping.toNumber(), getLocaleCurrency(locale))}</span>
+            </div>
+          ) : null}
           <div className="flex items-center justify-between border-t border-border pt-3 text-base font-semibold text-slate-950">
             <span>{messages.orders.total}</span>
             <span>{formatCurrency(order.total.toNumber(), getLocaleCurrency(locale))}</span>

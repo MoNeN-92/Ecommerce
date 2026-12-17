@@ -301,13 +301,11 @@ export async function createManualInvoice(input: unknown) {
       const product = productMap.get(item.productId);
 
       if (!product) {
-        throw new Error("Product not found");
+        throw new Error("PRODUCT_NOT_FOUND");
       }
 
-      if (product.stock < item.quantity) {
-        throw new Error(`Insufficient stock for ${product.nameEn}`);
-      }
-
+      // Manual invoices are for sales the admin already agreed on (phone, showroom),
+      // so they are not blocked by the stock counter.
       return { item, product };
     });
 
@@ -315,10 +313,8 @@ export async function createManualInvoice(input: unknown) {
       (sum, entry) => sum + Number(entry.product.price) * entry.item.quantity,
       0
     );
-    const discount = normalizedItems.reduce((sum, entry) => {
-      const compareAt = entry.product.compareAtPrice ? Number(entry.product.compareAtPrice) : Number(entry.product.price);
-      return sum + Math.max(compareAt - Number(entry.product.price), 0) * entry.item.quantity;
-    }, 0);
+    // Product price is already the selling price, so the invoice has no separate discount.
+    const discount = 0;
     const total = subtotal;
 
     const createdOrder = await tx.order.create({
@@ -354,21 +350,14 @@ export async function createManualInvoice(input: unknown) {
       }
     });
 
+    // Reduce stock, never below zero.
     await Promise.all(
-      normalizedItems.map(async ({ item, product }) => {
-        const updated = await tx.product.updateMany({
-          where: { id: product.id, stock: { gte: item.quantity } },
-          data: {
-            stock: {
-              decrement: item.quantity
-            }
-          }
-        });
-
-        if (updated.count !== 1) {
-          throw new Error(`Insufficient stock for ${product.nameEn}`);
-        }
-      })
+      normalizedItems.map(({ item, product }) =>
+        tx.product.update({
+          where: { id: product.id },
+          data: { stock: Math.max(product.stock - item.quantity, 0) }
+        })
+      )
     );
 
     return createdOrder;

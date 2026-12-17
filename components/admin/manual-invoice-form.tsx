@@ -38,6 +38,7 @@ export function ManualInvoiceForm({
   const [paymentStatus, setPaymentStatus] = useState<"PAID" | "PENDING">("PAID");
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<InvoiceLine[]>([{ productId: products[0]?.id ?? "", quantity: 1 }]);
+  const noProducts = products.length === 0;
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -75,39 +76,70 @@ export function ManualInvoiceForm({
     setItems((current) => (current.length === 1 ? current : current.filter((_, itemIndex) => itemIndex !== index)));
   };
 
+  const ka = locale === "ka";
+  const fieldNames: Record<string, string> = ka
+    ? { customerName: "კლიენტის სახელი (მინ. 2 სიმბოლო)", customerPhone: "ტელეფონი", customerEmail: "ელფოსტა", items: "პროდუქტები", notes: "შენიშვნა" }
+    : { customerName: "Customer name (min. 2 characters)", customerPhone: "Phone", customerEmail: "Email", items: "Products", notes: "Notes" };
+
   const submit = async () => {
-    if (!items.length || !items.some((item) => item.productId)) {
+    const validItems = items.filter((item) => item.productId && item.quantity > 0);
+    if (!validItems.length) {
       setError(messages.orders.noItems);
+      return;
+    }
+    if (customerName.trim().length < 2) {
+      setError(ka ? "შეიყვანე კლიენტის სახელი (მინიმუმ 2 სიმბოლო)." : "Enter the customer name (at least 2 characters).");
+      return;
+    }
+    if (customerEmail && !/^\S+@\S+\.\S+$/.test(customerEmail)) {
+      setError(ka ? "ელფოსტა არასწორია. შეასწორე ან დატოვე ცარიელი." : "Invalid email. Fix it or leave it empty.");
       return;
     }
 
     setLoading(true);
     setError(null);
 
-    const response = await fetch("/api/admin/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        locale,
-        customerName,
-        customerPhone,
-        customerEmail,
-        paymentProvider,
-        paymentStatus,
-        notes,
-        items: items.filter((item) => item.productId)
-      })
-    });
+    try {
+      const response = await fetch("/api/admin/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          locale,
+          customerName: customerName.trim(),
+          customerPhone: customerPhone.trim(),
+          customerEmail: customerEmail.trim(),
+          paymentProvider,
+          paymentStatus,
+          notes,
+          items: validItems
+        })
+      });
 
-    const data = await response.json();
-    setLoading(false);
+      if (response.redirected || response.status === 401 || response.status === 403) {
+        setError(ka ? "სესია ამოიწურა. გადატვირთე გვერდი და თავიდან შედი ადმინში." : "Your session expired. Reload the page and sign in again.");
+        return;
+      }
 
-    if (!response.ok) {
-      setError(data.message ?? "Invoice creation failed");
-      return;
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok || !data?.id) {
+        if (data?.code === "VALIDATION") {
+          const list = (data.fields as string[]).map((field) => fieldNames[field] ?? field).join(", ");
+          setError(ka ? `შეამოწმე ველები: ${list}` : `Check these fields: ${list}`);
+        } else if (data?.code === "PRODUCT_NOT_FOUND") {
+          setError(ka ? "ერთ-ერთი პროდუქტი ვერ მოიძებნა. გადატვირთე გვერდი." : "A product was not found. Reload the page.");
+        } else {
+          setError(ka ? "ინვოისი ვერ შეიქმნა (სერვერის შეცდომა). სცადე თავიდან." : "Invoice could not be created (server error). Please try again.");
+        }
+        return;
+      }
+
+      window.location.href = withAdminLang(`/admin/orders/${data.id}/invoice`, locale);
+    } catch {
+      setError(ka ? "კავშირის შეცდომა. სცადე თავიდან." : "Network error. Please try again.");
+    } finally {
+      setLoading(false);
     }
-
-    window.location.href = withAdminLang(`/admin/orders/${data.id}/invoice`, locale);
   };
 
   return (
@@ -146,13 +178,13 @@ export function ManualInvoiceForm({
                   {products.map((product) => (
                     <option key={product.id} value={product.id}>
                       {(locale === "ka" ? product.nameKa : product.nameEn) || product.nameEn} - {product.sku}
+                      {product.stock <= 0 ? (locale === "ka" ? " (მარაგი: 0)" : " (stock: 0)") : ""}
                     </option>
                   ))}
                 </Select>
                 <Input
                   type="number"
                   min={1}
-                  max={selectedProduct?.stock ?? 1}
                   value={item.quantity}
                   onChange={(event) => updateItem(index, { quantity: Number(event.target.value) || 1 })}
                 />
@@ -179,8 +211,13 @@ export function ManualInvoiceForm({
         </div>
       </div>
 
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
-      <Button onClick={submit} disabled={loading}>{loading ? messages.orders.creating : messages.orders.create}</Button>
+      {noProducts ? (
+        <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          {locale === "ka" ? "ჯერ დაამატე მინიმუმ ერთი პროდუქტი (ადმინი → პროდუქტები)." : "Add at least one product first (Admin → Products)."}
+        </p>
+      ) : null}
+      {error ? <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p> : null}
+      <Button onClick={submit} disabled={loading || noProducts}>{loading ? messages.orders.creating : messages.orders.create}</Button>
     </div>
   );
 }
