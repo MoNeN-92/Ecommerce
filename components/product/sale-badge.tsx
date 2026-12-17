@@ -13,10 +13,13 @@ export function SaleBadge({
 
   const percent = Math.round(((compareAtPrice - price) / compareAtPrice) * 100);
 
+  if (percent <= 0) {
+    return null;
+  }
+
   return (
-    <div className={`absolute left-3 top-3 z-10 inline-flex items-center gap-2 rounded-full bg-red-600 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-white shadow-[0_14px_30px_rgba(220,38,38,0.32)] ${className}`}>
-      <span>Sale</span>
-      {percent > 0 ? <span className="rounded-full bg-white/18 px-2 py-1 text-[10px] tracking-[0.1em]">-{percent}%</span> : null}
+    <div className={`absolute left-2.5 top-2.5 z-10 rounded-md bg-red-600 px-2 py-1 text-xs font-bold text-white ${className}`}>
+      -{percent}%
     </div>
   );
 }

@@ -32,7 +32,8 @@ export const checkoutSchema = z.object({
   guest: z
     .object({
       name: z.string().min(2),
-      email: z.string().email(),
+      // Most buyers come from social ads on mobile — phone is required, email is optional.
+      email: z.string().email().optional().or(z.literal("")),
       phone: z.string().min(6).max(32)
     })
     .optional(),

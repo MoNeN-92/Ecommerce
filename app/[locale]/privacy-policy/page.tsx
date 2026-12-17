@@ -132,8 +132,8 @@ export default async function PrivacyPolicyPage({
 
   return (
     <div className="container-shell space-y-8 py-12">
-      <section className="rounded-[2rem] border border-border bg-white p-8 shadow-soft">
-        <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#9a6f3a]">{copy.eyebrow}</p>
+      <section className="rounded-3xl border border-border bg-white p-8 shadow-soft">
+        <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#5b4cf5]">{copy.eyebrow}</p>
         <h1 className="mt-3 font-display text-4xl font-bold tracking-tight text-slate-950">{copy.title}</h1>
         <p className="mt-4 max-w-3xl text-base leading-8 text-slate-600">{copy.lead}</p>
         <p className="mt-4 text-sm font-medium text-slate-500">{copy.updated}</p>
@@ -141,7 +141,7 @@ export default async function PrivacyPolicyPage({
 
       <div className="grid gap-6">
         {copy.sections.map((section) => (
-          <section key={section.title} className="rounded-[2rem] border border-border bg-white p-8 shadow-soft">
+          <section key={section.title} className="rounded-3xl border border-border bg-white p-8 shadow-soft">
             <h2 className="text-2xl font-semibold text-slate-950">{section.title}</h2>
             <div className="mt-4 space-y-4 text-base leading-8 text-slate-600">
               {section.paragraphs.map((paragraph) => (
@@ -155,7 +155,7 @@ export default async function PrivacyPolicyPage({
       <section className="grid gap-6 md:grid-cols-2">
         <Link
           href={`/${normalized}/terms-of-service`}
-          className="rounded-[2rem] border border-border bg-[#fbf6ee] p-6 transition hover:border-[#9a6f3a]/30"
+          className="rounded-3xl border border-border bg-[#f5f6f8] p-6 transition hover:border-[#5b4cf5]/30"
         >
           <p className="text-sm font-semibold text-slate-950">{copy.related.terms}</p>
           <p className="mt-2 text-sm leading-7 text-slate-600">
@@ -166,7 +166,7 @@ export default async function PrivacyPolicyPage({
         </Link>
         <Link
           href={`/${normalized}/faq`}
-          className="rounded-[2rem] border border-border bg-[#fbf6ee] p-6 transition hover:border-[#9a6f3a]/30"
+          className="rounded-3xl border border-border bg-[#f5f6f8] p-6 transition hover:border-[#5b4cf5]/30"
         >
           <p className="text-sm font-semibold text-slate-950">{copy.related.faq}</p>
           <p className="mt-2 text-sm leading-7 text-slate-600">

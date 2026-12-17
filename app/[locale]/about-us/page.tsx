@@ -54,7 +54,7 @@ export default async function AboutUsPage({ params }: { params: Promise<{ locale
           sections: [
             {
               title: "რას გთავაზობთ",
-              text: "ჩვენი კატალოგი აერთიანებს ტელეფონებს, ყურსასმენებს, დამტენებს, გაჯეტებს და სხვა მოთხოვნად ტექნიკას. თითოეულ პროდუქტზე წარმოდგენილია ფასი, ძირითადი მახასიათებლები და შეკვეთისთვის საჭირო ინფორმაცია."
+              text: "ჩვენ ვყიდით პროექტორებს სახლის კინოსთვის, თამაშისთვის, ოფისისა და სწავლისთვის. თითოეულ პროდუქტზე წარმოდგენილია ფასი, ძირითადი მახასიათებლები და შეკვეთისთვის საჭირო ინფორმაცია. შეძენა შესაძლებელია ონლაინ, კურიერთან გადახდით ან საქართველოს ბანკის განვადებით."
             },
             {
               title: "როგორ ვმუშაობთ",
@@ -85,7 +85,7 @@ export default async function AboutUsPage({ params }: { params: Promise<{ locale
           sections: [
             {
               title: "What we offer",
-              text: "Our catalog includes phones, headphones, chargers, gadgets, and other high-demand electronics. Each product includes pricing, core specifications, and ordering information."
+              text: "We sell projectors for home cinema, gaming, office and study. Each product includes pricing, core specifications and ordering information. You can buy online, pay on delivery or use Bank of Georgia installments."
             },
             {
               title: "How we operate",
@@ -104,16 +104,16 @@ export default async function AboutUsPage({ params }: { params: Promise<{ locale
 
   return (
     <div className="container-shell space-y-8 py-12">
-      <section className="rounded-[2rem] border border-border bg-white p-8 shadow-soft">
-        <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#9a6f3a]">{copy.eyebrow}</p>
+      <section className="rounded-3xl border border-border bg-white p-8 shadow-soft">
+        <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#5b4cf5]">{copy.eyebrow}</p>
         <h1 className="mt-3 font-display text-4xl font-bold tracking-tight text-slate-950">{copy.title}</h1>
         <p className="mt-4 max-w-3xl text-base leading-8 text-slate-600">{copy.lead}</p>
       </section>
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {copy.cards.map((card) => (
-          <article key={card.label} className="rounded-[1.8rem] border border-border bg-white p-6 shadow-soft">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#9a6f3a]">{card.label}</p>
+          <article key={card.label} className="rounded-2xl border border-border bg-white p-6 shadow-soft">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#5b4cf5]">{card.label}</p>
             <p className="mt-3 text-base font-semibold leading-7 text-slate-950">{card.value}</p>
           </article>
         ))}
@@ -121,7 +121,7 @@ export default async function AboutUsPage({ params }: { params: Promise<{ locale
 
       <section className="grid gap-6">
         {copy.sections.map((section) => (
-          <article key={section.title} className="rounded-[2rem] border border-border bg-white p-8 shadow-soft">
+          <article key={section.title} className="rounded-3xl border border-border bg-white p-8 shadow-soft">
             <h2 className="text-2xl font-semibold text-slate-950">{section.title}</h2>
             <p className="mt-4 text-base leading-8 text-slate-600">{section.text}</p>
           </article>
@@ -131,7 +131,7 @@ export default async function AboutUsPage({ params }: { params: Promise<{ locale
       <section className="grid gap-6 md:grid-cols-2">
         <Link
           href={`/${normalized}/terms-of-service`}
-          className="rounded-[2rem] border border-border bg-[#fbf6ee] p-6 transition hover:border-[#9a6f3a]/30"
+          className="rounded-3xl border border-border bg-[#f5f6f8] p-6 transition hover:border-[#5b4cf5]/30"
         >
           <p className="text-sm font-semibold text-slate-950">{copy.related.terms}</p>
           <p className="mt-2 text-sm leading-7 text-slate-600">
@@ -142,7 +142,7 @@ export default async function AboutUsPage({ params }: { params: Promise<{ locale
         </Link>
         <Link
           href={`/${normalized}/faq`}
-          className="rounded-[2rem] border border-border bg-[#fbf6ee] p-6 transition hover:border-[#9a6f3a]/30"
+          className="rounded-3xl border border-border bg-[#f5f6f8] p-6 transition hover:border-[#5b4cf5]/30"
         >
           <p className="text-sm font-semibold text-slate-950">{copy.related.faq}</p>
           <p className="mt-2 text-sm leading-7 text-slate-600">

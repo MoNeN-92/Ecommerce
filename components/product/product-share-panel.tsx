@@ -70,10 +70,10 @@ export function ProductSharePanel({ locale, title, url }: ProductSharePanelProps
   }
 
   return (
-    <div className="rounded-[2rem] border border-border bg-white p-6 shadow-soft">
+    <div className="rounded-3xl border border-border bg-white p-6 shadow-soft">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#9a6f3a]">
+          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#5b4cf5]">
             {locale === "ka" ? "გაზიარება" : "Share"}
           </p>
           <h2 className="mt-2 text-xl font-semibold text-slate-950">
@@ -135,7 +135,7 @@ export function ProductSharePanel({ locale, title, url }: ProductSharePanelProps
           </button>
         </div>
       </div>
-      <div className="mt-4 flex items-center gap-3 rounded-[1.3rem] border border-border bg-slate-50 px-4 py-3 text-sm text-slate-600">
+      <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-slate-50 px-4 py-3 text-sm text-slate-600">
         <Link2 className="h-4 w-4 shrink-0 text-slate-400" />
         <span className="truncate">{shareUrl}</span>
       </div>

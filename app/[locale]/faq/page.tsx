@@ -104,15 +104,15 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: st
 
   return (
     <div className="container-shell space-y-8 py-12">
-      <section className="rounded-[2rem] border border-border bg-white p-8 shadow-soft">
-        <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#9a6f3a]">{content.eyebrow}</p>
+      <section className="rounded-3xl border border-border bg-white p-8 shadow-soft">
+        <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#5b4cf5]">{content.eyebrow}</p>
         <h1 className="mt-3 font-display text-4xl font-bold tracking-tight text-slate-950">{content.title}</h1>
         <p className="mt-4 max-w-3xl text-base leading-8 text-slate-600">{content.lead}</p>
       </section>
 
       <section className="space-y-4">
         {content.items.map((item) => (
-          <article key={item.question} className="rounded-[2rem] border border-border bg-white p-8 shadow-soft">
+          <article key={item.question} className="rounded-3xl border border-border bg-white p-8 shadow-soft">
             <h2 className="text-xl font-semibold text-slate-950">{item.question}</h2>
             <p className="mt-3 text-base leading-8 text-slate-600">{item.answer}</p>
           </article>
@@ -122,7 +122,7 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: st
       <section className="grid gap-6 md:grid-cols-2">
         <Link
           href={`/${normalized}/privacy-policy`}
-          className="rounded-[2rem] border border-border bg-[#fbf6ee] p-6 transition hover:border-[#9a6f3a]/30"
+          className="rounded-3xl border border-border bg-[#f5f6f8] p-6 transition hover:border-[#5b4cf5]/30"
         >
           <p className="text-sm font-semibold text-slate-950">{content.related.privacy}</p>
           <p className="mt-2 text-sm leading-7 text-slate-600">
@@ -133,7 +133,7 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: st
         </Link>
         <Link
           href={`/${normalized}/terms-of-service`}
-          className="rounded-[2rem] border border-border bg-[#fbf6ee] p-6 transition hover:border-[#9a6f3a]/30"
+          className="rounded-3xl border border-border bg-[#f5f6f8] p-6 transition hover:border-[#5b4cf5]/30"
         >
           <p className="text-sm font-semibold text-slate-950">{content.related.terms}</p>
           <p className="mt-2 text-sm leading-7 text-slate-600">

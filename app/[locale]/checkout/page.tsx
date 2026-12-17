@@ -12,10 +12,8 @@ export default async function CheckoutPage({ params }: { params: Promise<{ local
   const session = await getAuthSession();
 
   return (
-    <div className="container-shell space-y-8 py-10">
-      <div>
-        <h1 className="font-display text-4xl font-bold tracking-tight text-slate-950">{normalized === 'ka' ? 'შეკვეთის გაფორმება' : 'Checkout'}</h1>
-      </div>
+    <div className="container-shell space-y-6 py-8 sm:py-10">
+      <h1 className="font-display text-3xl font-bold tracking-tight text-ink">{normalized === "ka" ? "შეკვეთის გაფორმება" : "Checkout"}</h1>
       <CheckoutForm locale={normalized} user={session?.user} />
     </div>
   );

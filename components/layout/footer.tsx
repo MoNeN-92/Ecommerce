@@ -1,87 +1,113 @@
 import Link from "next/link";
+import { Mail, MapPin, Phone } from "lucide-react";
 import { SiteLogo } from "@/components/shared/site-logo";
+import { InstallmentBankLogo } from "@/components/shared/installment-bank-logo";
 import {
   COMPANY_IDENTIFIER,
   COMPANY_NAME,
   SITE_ADDRESS_EN,
   SITE_ADDRESS_KA,
   SITE_EMAIL,
-  SITE_NAME,
+  SITE_PHONE,
   SITE_PHONE_DISPLAY
 } from "@/lib/site";
 
 export function Footer({ locale }: { locale: "ka" | "en" }) {
+  const ka = locale === "ka";
+  const shop = ka
+    ? [
+        { href: `/${locale}/products`, label: "ყველა პროექტორი" },
+        { href: `/${locale}/products?featured=true`, label: "აქციები" },
+        { href: `/${locale}/cart`, label: "კალათა" }
+      ]
+    : [
+        { href: `/${locale}/products`, label: "All projectors" },
+        { href: `/${locale}/products?featured=true`, label: "Deals" },
+        { href: `/${locale}/cart`, label: "Cart" }
+      ];
+  const help = ka
+    ? [
+        { href: `/${locale}/delivery-returns-refunds`, label: "მიწოდება და დაბრუნება" },
+        { href: `/${locale}/faq`, label: "ხშირად დასმული კითხვები" },
+        { href: `/${locale}/about-us`, label: "ჩვენ შესახებ" },
+        { href: `/${locale}/terms-of-service`, label: "მომსახურების პირობები" },
+        { href: `/${locale}/privacy-policy`, label: "კონფიდენციალურობა" }
+      ]
+    : [
+        { href: `/${locale}/delivery-returns-refunds`, label: "Delivery & returns" },
+        { href: `/${locale}/faq`, label: "FAQ" },
+        { href: `/${locale}/about-us`, label: "About us" },
+        { href: `/${locale}/terms-of-service`, label: "Terms of service" },
+        { href: `/${locale}/privacy-policy`, label: "Privacy policy" }
+      ];
+
   return (
-    <footer className="mt-24 border-t border-black/[0.06] bg-[#111827] text-white">
-      <div className="container-shell grid gap-8 py-12 sm:gap-10 sm:py-16 lg:grid-cols-[1.2fr_0.8fr_0.8fr_0.9fr_0.9fr]">
+    <footer className="cinema mt-20 pb-24 lg:pb-0">
+      <div className="container-shell grid gap-10 py-14 lg:grid-cols-[1.3fr_0.8fr_1fr_1.1fr]">
         <div>
-          <SiteLogo className="h-16 w-auto rounded-2xl border border-white/10 object-cover shadow-[0_18px_40px_rgba(15,23,42,0.28)]" />
-          <p className="mt-4 max-w-sm text-sm leading-7 text-slate-300">
-            {locale === "ka"
-              ? "ტექნიკისა და აქსესუარების ონლაინ მაღაზია უსაფრთხო შეკვეთით, მკაფიო პირობებითა და სწრაფი მიწოდებით."
-              : "An online store for electronics and accessories with secure ordering, clear terms, and fast delivery."}
+          <SiteLogo className="h-14 w-auto rounded-xl object-cover" />
+          <p className="mt-5 max-w-sm text-sm leading-7 text-slate-400">
+            {ka
+              ? "პროექტორები სახლის კინოსთვის, ოფისისა და თამაშისთვის. უფასო მიწოდება თბილისში და ონლაინ განვადება."
+              : "Projectors for home cinema, office and gaming. Free delivery in Tbilisi and online installments."}
           </p>
-        </div>
-        <div>
-          <h3 className="text-sm font-semibold uppercase tracking-[0.28em] text-slate-400">Shop</h3>
-          <div className="mt-4 space-y-3 text-sm text-slate-300">
-            <Link href={`/${locale}/products`} className="block transition hover:text-white">
-              {locale === "ka" ? "პროდუქტები" : "Products"}
-            </Link>
-            <Link href={`/${locale}/category/phones`} className="block transition hover:text-white">
-              {locale === "ka" ? "ტელეფონები" : "Phones"}
-            </Link>
-            <Link href={`/${locale}/category/headphones`} className="block transition hover:text-white">
-              {locale === "ka" ? "ყურსასმენები" : "Headphones"}
-            </Link>
+          <div className="mt-6 inline-flex items-center gap-3 rounded-xl bg-white/5 p-2 pr-4 ring-1 ring-white/10">
+            <InstallmentBankLogo bankId="Bank of Georgia" className="[&_svg]:h-8" />
+            <span className="text-xs text-slate-300">{ka ? "ონლაინ განვადება" : "Online installments"}</span>
           </div>
         </div>
+
         <div>
-          <h3 className="text-sm font-semibold uppercase tracking-[0.28em] text-slate-400">
-            {locale === "ka" ? "კომპანია" : "Company"}
-          </h3>
-          <div className="mt-4 space-y-3 text-sm text-slate-300">
-            <p>{COMPANY_NAME}</p>
-            <p>{locale === "ka" ? `საიდენტიფიკაციო კოდი: ${COMPANY_IDENTIFIER}` : `Identification code: ${COMPANY_IDENTIFIER}`}</p>
-            <p>{locale === "ka" ? SITE_ADDRESS_KA : SITE_ADDRESS_EN}</p>
-            <p>{SITE_EMAIL}</p>
-            <p>{SITE_PHONE_DISPLAY}</p>
-            <Link href={`/${locale}/about-us`} className="block transition hover:text-white">
-              {locale === "ka" ? "კომპანიის შესახებ" : "About Us"}
-            </Link>
-          </div>
+          <h3 className="text-sm font-semibold text-white">{ka ? "მაღაზია" : "Shop"}</h3>
+          <ul className="mt-4 space-y-3 text-sm text-slate-400">
+            {shop.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} className="transition hover:text-white">
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
+
         <div>
-          <h3 className="text-sm font-semibold uppercase tracking-[0.28em] text-slate-400">
-            {locale === "ka" ? "სერვისი" : "Service"}
-          </h3>
-          <p className="mt-4 text-sm leading-7 text-slate-300">
-            {locale === "ka"
-              ? "თბილისში კურიერი უფასოა და შესაძლებელია კურიერთან გადახდაც. რეგიონებში კი წინასწარი გადახდის შემდეგ ნივთი იმავე დღეს იგზავნება."
-              : "Courier delivery in Tbilisi is free and payment to the courier is available. For regional shipments, the item is dispatched the same day after advance payment."}
+          <h3 className="text-sm font-semibold text-white">{ka ? "დახმარება" : "Help"}</h3>
+          <ul className="mt-4 space-y-3 text-sm text-slate-400">
+            {help.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} className="transition hover:text-white">
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h3 className="text-sm font-semibold text-white">{ka ? "კონტაქტი" : "Contact"}</h3>
+          <ul className="mt-4 space-y-3 text-sm text-slate-400">
+            <li>
+              <a href={`tel:${SITE_PHONE}`} className="flex items-center gap-2 font-semibold text-white">
+                <Phone className="h-4 w-4 text-beam" /> {SITE_PHONE_DISPLAY}
+              </a>
+            </li>
+            <li>
+              <a href={`mailto:${SITE_EMAIL}`} className="flex items-center gap-2 transition hover:text-white">
+                <Mail className="h-4 w-4 text-beam" /> {SITE_EMAIL}
+              </a>
+            </li>
+            <li className="flex items-center gap-2">
+              <MapPin className="h-4 w-4 text-beam" /> {ka ? SITE_ADDRESS_KA : SITE_ADDRESS_EN}
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div className="border-t border-white/10">
+        <div className="container-shell flex flex-col gap-2 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            © {new Date().getFullYear()} {COMPANY_NAME} · {ka ? "ს/კ" : "ID"} {COMPANY_IDENTIFIER}
           </p>
-        </div>
-        <div>
-          <h3 className="text-sm font-semibold uppercase tracking-[0.28em] text-slate-400">
-            {locale === "ka" ? "იურიდიული" : "Legal"}
-          </h3>
-          <div className="mt-4 space-y-3 text-sm text-slate-300">
-            <Link href={`/${locale}/about-us`} className="block transition hover:text-white">
-              {locale === "ka" ? "კომპანიის შესახებ" : "About Us"}
-            </Link>
-            <Link href={`/${locale}/privacy-policy`} className="block transition hover:text-white">
-              {locale === "ka" ? "კონფიდენციალურობა" : "Privacy Policy"}
-            </Link>
-            <Link href={`/${locale}/terms-of-service`} className="block transition hover:text-white">
-              {locale === "ka" ? "მომსახურების პირობები" : "Terms of Service"}
-            </Link>
-            <Link href={`/${locale}/delivery-returns-refunds`} className="block transition hover:text-white">
-              {locale === "ka" ? "მიწოდება და დაბრუნება" : "Delivery and Returns"}
-            </Link>
-            <Link href={`/${locale}/faq`} className="block transition hover:text-white">
-              FAQ
-            </Link>
-          </div>
+          <p>Joker Shops</p>
         </div>
       </div>
     </footer>

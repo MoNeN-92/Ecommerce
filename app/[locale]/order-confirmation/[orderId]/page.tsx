@@ -5,6 +5,9 @@ import { getAuthSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { normalizeLocale } from "@/lib/i18n/config";
 import { buildNoIndexMetadata } from "@/lib/seo/metadata";
+import { CheckCircle2 } from "lucide-react";
+import { SITE_PHONE, SITE_PHONE_DISPLAY } from "@/lib/site";
+import { formatCurrency, getLocaleCurrency } from "@/lib/utils";
 
 export const metadata: Metadata = buildNoIndexMetadata("Order confirmation");
 
@@ -35,18 +38,60 @@ export default async function OrderConfirmationPage({
     notFound();
   }
 
+  const ka = normalized === "ka";
+  const currency = getLocaleCurrency(normalized);
+  const nextStep =
+    order.paymentProvider === "installment"
+      ? ka
+        ? "განვადების განაცხადი მიღებულია. ჩვენი ოპერატორი მალე დაგიკავშირდება საქართველოს ბანკის განაცხადის დასასრულებლად."
+        : "Your installment request was received. We will contact you shortly to complete the Bank of Georgia application."
+      : order.paymentProvider === "cash"
+        ? ka
+          ? "ოპერატორი დაგირეკავს მიწოდების დროის დასაზუსტებლად. გადახდა მოხდება კურიერთან."
+          : "We will call you to confirm the delivery time. You'll pay the courier on delivery."
+        : order.paymentStatus === "PAID"
+          ? ka
+            ? "გადახდა წარმატებულია. ოპერატორი დაგიკავშირდება მიწოდების დასაზუსტებლად."
+            : "Payment successful. We will contact you to arrange delivery."
+          : ka
+            ? "შეკვეთა მიღებულია. ოპერატორი დაგიკავშირდება დეტალების დასაზუსტებლად."
+            : "Order received. We will contact you to confirm the details.";
+
   return (
-    <div className="container-shell py-16">
-      <div className="mx-auto max-w-3xl rounded-[2.5rem] border border-border bg-white p-10 text-center shadow-soft">
-        <p className="text-sm font-semibold uppercase tracking-[0.24em] text-primary">Order confirmed</p>
-        <h1 className="mt-4 font-display text-4xl font-bold tracking-tight text-slate-950">{order.orderNumber}</h1>
-        <p className="mt-4 text-slate-600">{normalized === 'ka' ? 'თქვენი შეკვეთა მიღებულია და დამუშავდება მოკლე დროში.' : 'Your order has been received and will be processed shortly.'}</p>
-        <div className="mt-8 space-y-2 text-sm text-slate-600">
-          <p>Status: {order.status}</p>
-          <p>Payment: {order.paymentStatus}</p>
-          <p>Total: {Number(order.total).toFixed(2)} GEL</p>
+    <div className="container-shell py-12 sm:py-16">
+      <div className="mx-auto max-w-2xl rounded-3xl border border-border bg-white p-6 sm:p-10">
+        <div className="grid h-14 w-14 place-items-center rounded-full bg-green-100">
+          <CheckCircle2 className="h-8 w-8 text-green-600" />
         </div>
-        <Link href={`/${normalized}/products`} className="mt-8 inline-flex rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white">Continue shopping</Link>
+        <h1 className="mt-5 font-display text-3xl font-bold tracking-tight text-ink">{ka ? "მადლობა, შეკვეთა მიღებულია!" : "Thank you, order received!"}</h1>
+        <p className="mt-2 text-sm text-slate-500">
+          {ka ? "შეკვეთის ნომერი" : "Order number"}: <span className="font-semibold text-ink">{order.orderNumber}</span>
+        </p>
+        <p className="mt-5 rounded-xl bg-slate-100 px-4 py-3 text-sm leading-6 text-slate-700">{nextStep}</p>
+
+        <ul className="mt-6 divide-y divide-border border-y border-border">
+          {order.items.map((item) => (
+            <li key={item.id} className="flex justify-between gap-4 py-3 text-sm">
+              <span className="text-ink">
+                {ka ? item.nameKa : item.nameEn} <span className="text-slate-400">× {item.quantity}</span>
+              </span>
+              <span className="shrink-0 font-semibold text-ink">{formatCurrency(Number(item.unitPrice) * item.quantity, currency)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 flex justify-between text-lg font-bold text-ink">
+          <span>{ka ? "სულ" : "Total"}</span>
+          <span>{formatCurrency(Number(order.total), currency)}</span>
+        </div>
+
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <Link href={`/${normalized}/products`} className="inline-flex flex-1 items-center justify-center rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white">
+            {ka ? "საყიდლების გაგრძელება" : "Continue shopping"}
+          </Link>
+          <a href={`tel:${SITE_PHONE}`} className="inline-flex flex-1 items-center justify-center rounded-xl border border-border px-5 py-3 text-sm font-semibold text-ink">
+            {SITE_PHONE_DISPLAY}
+          </a>
+        </div>
       </div>
     </div>
   );

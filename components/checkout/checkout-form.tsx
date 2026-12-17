@@ -1,238 +1,405 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Banknote, CalendarClock, CreditCard, Loader2, Lock } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { InstallmentBankLogo } from "@/components/shared/installment-bank-logo";
+import { RemoteImage } from "@/components/ui/remote-image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { INSTALLMENT_BANKS, getInstallmentBankInfo } from "@/lib/installment-banks";
+import { trackEvent } from "@/lib/analytics/track";
+import {
+  DEFAULT_INSTALLMENT_BANK,
+  DEFAULT_INSTALLMENT_MONTHS,
+  INSTALLMENT_MONTH_OPTIONS,
+  estimateMonthlyPayment
+} from "@/lib/installment-banks";
+import { cn, formatCurrency, getLocaleCurrency } from "@/lib/utils";
 import { useCartStore } from "@/store/cart-store";
 
-export function CheckoutForm({ locale, user }: { locale: "ka" | "en"; user?: { name?: string | null; email?: string | null; phone?: string | null } | null }) {
+type PaymentMethod = "stripe" | "installment" | "cash";
+
+const CITIES = ["Tbilisi", "Batumi", "Kutaisi", "Rustavi", "Zugdidi", "Gori", "Telavi", "Poti", "Other"] as const;
+const CITY_KA: Record<(typeof CITIES)[number], string> = {
+  Tbilisi: "თბილისი",
+  Batumi: "ბათუმი",
+  Kutaisi: "ქუთაისი",
+  Rustavi: "რუსთავი",
+  Zugdidi: "ზუგდიდი",
+  Gori: "გორი",
+  Telavi: "თელავი",
+  Poti: "ფოთი",
+  Other: "სხვა ქალაქი / სოფელი"
+};
+
+export function CheckoutForm({
+  locale,
+  user
+}: {
+  locale: "ka" | "en";
+  user?: { name?: string | null; email?: string | null; phone?: string | null } | null;
+}) {
+  const ka = locale === "ka";
+  const currency = getLocaleCurrency(locale);
   const router = useRouter();
   const items = useCartStore((state) => state.items);
   const clear = useCartStore((state) => state.clear);
   const pricing = useCartStore((state) => state.pricing);
-  const guestDefaults = useMemo(
-    () => ({ name: user?.name ?? "", email: user?.email ?? "", phone: user?.phone ?? "" }),
-    [user]
-  );
-  const [form, setForm] = useState({
-    guest: guestDefaults,
-    paymentProvider: "stripe",
-    installmentBank: "TBC Bank",
-    installmentMonths: "12",
-    shippingAddress: {
-      fullName: user?.name ?? "",
-      email: user?.email ?? "",
-      phone: user?.phone ?? "",
-      country: "Georgia",
-      city: "Tbilisi",
-      state: "",
-      street: "",
-      postalCode: "",
-      label: "Home"
-    },
-    notes: ""
-  });
+
+  const mounted = useHydrated();
+  const [selectedMethod, setMethod] = useState<PaymentMethod>("stripe");
+  const [months, setMonths] = useState<number>(DEFAULT_INSTALLMENT_MONTHS);
+  const [contact, setContact] = useState({ name: user?.name ?? "", phone: user?.phone ?? "", email: user?.email ?? "" });
+  const [city, setCity] = useState<(typeof CITIES)[number]>("Tbilisi");
+  const [otherCity, setOtherCity] = useState("");
+  const [street, setStreet] = useState("");
+  const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const selectedBank = getInstallmentBankInfo(form.installmentBank);
+  const [touched, setTouched] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const method = params.get("method");
-    const bank = params.get("bank");
-
-    if (method === "stripe" || method === "cash" || method === "installment") {
-      setForm((current) => ({
-        ...current,
-        paymentProvider: method,
-        installmentBank: bank ?? current.installmentBank
-      }));
-      return;
-    }
-
-    if (bank) {
-      setForm((current) => ({ ...current, installmentBank: bank }));
+    const fromUrl = params.get("method");
+    if (fromUrl === "stripe" || fromUrl === "cash" || fromUrl === "installment") {
+      setMethod(fromUrl);
     }
   }, []);
 
-  const setField = (path: string, value: string) => {
-    setForm((current) => {
-      if (path.startsWith("guest.")) {
-        return { ...current, guest: { ...current.guest, [path.replace("guest.", "")]: value } };
-      }
-      if (path.startsWith("shippingAddress.")) {
-        return {
-          ...current,
-          shippingAddress: {
-            ...current.shippingAddress,
-            [path.replace("shippingAddress.", "")]: value
-          }
-        };
-      }
-      return { ...current, [path]: value };
-    });
-  };
+  const isTbilisi = city === "Tbilisi";
+  // Pay-on-delivery is only offered in Tbilisi.
+  const method: PaymentMethod = !isTbilisi && selectedMethod === "cash" ? "stripe" : selectedMethod;
+
+  const errors = useMemo(() => {
+    const list: Record<string, string> = {};
+    if (contact.name.trim().length < 2) list.name = ka ? "შეიყვანე სახელი და გვარი" : "Enter your full name";
+    if (contact.phone.replace(/\D/g, "").length < 9) list.phone = ka ? "შეიყვანე სწორი ტელეფონის ნომერი" : "Enter a valid phone number";
+    if (contact.email && !/^\S+@\S+\.\S+$/.test(contact.email)) list.email = ka ? "ელფოსტა არასწორია" : "Invalid email";
+    if (!isTbilisi && city === "Other" && otherCity.trim().length < 2) list.city = ka ? "მიუთითე ქალაქი" : "Enter your city";
+    if (street.trim().length < 4) list.street = ka ? "მიუთითე მისამართი" : "Enter your address";
+    return list;
+  }, [contact, city, otherCity, street, isTbilisi, ka]);
+
+  const methods: Array<{ id: PaymentMethod; icon: typeof CreditCard; title: string; text: string; disabled?: boolean }> = [
+    {
+      id: "stripe",
+      icon: CreditCard,
+      title: ka ? "ბარათით გადახდა" : "Pay by card",
+      text: ka ? "Visa / Mastercard, დაცული გადახდა" : "Visa / Mastercard, secure payment"
+    },
+    {
+      id: "installment",
+      icon: CalendarClock,
+      title: ka ? "განვადება" : "Installments",
+      text: ka ? "საქართველოს ბანკი, ონლაინ განაცხადი" : "Bank of Georgia, apply online"
+    },
+    {
+      id: "cash",
+      icon: Banknote,
+      title: ka ? "გადახდა კურიერთან" : "Pay on delivery",
+      text: isTbilisi ? (ka ? "ნაღდი ან ბარათი მიღებისას" : "Cash or card on delivery") : ka ? "მხოლოდ თბილისში" : "Tbilisi only",
+      disabled: !isTbilisi
+    }
+  ];
 
   const submit = async () => {
-    if (!items.length) return;
+    setTouched(true);
+    if (!items.length || Object.keys(errors).length) return;
+
     setLoading(true);
     setError(null);
+    const cityValue = city === "Other" ? otherCity.trim() : city;
 
-    const response = await fetch("/api/checkout", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        locale,
-        items: items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
-        paymentProvider: form.paymentProvider,
-        installmentBank: form.paymentProvider === "installment" ? form.installmentBank : undefined,
-        installmentMonths: form.paymentProvider === "installment" ? Number(form.installmentMonths) : undefined,
-        shippingAddress: form.shippingAddress,
-        guest: user ? undefined : form.guest,
-        notes: form.notes
-      })
-    });
+    try {
+      const response = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          locale,
+          items: items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
+          paymentProvider: method,
+          installmentBank: method === "installment" ? DEFAULT_INSTALLMENT_BANK : undefined,
+          installmentMonths: method === "installment" ? months : undefined,
+          shippingAddress: {
+            fullName: contact.name.trim(),
+            phone: contact.phone.trim(),
+            email: contact.email.trim(),
+            country: "Georgia",
+            city: cityValue,
+            street: street.trim(),
+            label: "Home"
+          },
+          guest: user ? undefined : { name: contact.name.trim(), phone: contact.phone.trim(), email: contact.email.trim() },
+          notes: notes.trim() || undefined
+        })
+      });
+      const data = await response.json().catch(() => ({}));
 
-    const data = await response.json();
-    setLoading(false);
+      if (!response.ok) {
+        setError(
+          ka
+            ? "შეკვეთა ვერ გაფორმდა. გადაამოწმე მონაცემები ან დაგვირეკე."
+            : data.message && !String(data.message).startsWith("[")
+              ? data.message
+              : "Checkout failed. Please check your details or call us."
+        );
+        return;
+      }
 
-    if (!response.ok) {
-      setError(data.message ?? "Checkout failed");
-      return;
+      trackEvent("Purchase", {
+        value: pricing.total,
+        contentIds: items.map((item) => item.productId),
+        numItems: pricing.count
+      });
+      clear();
+
+      if (data.paymentUrl) {
+        window.location.href = data.paymentUrl;
+        return;
+      }
+
+      router.push(`/${locale}/order-confirmation/${data.order.id}`);
+    } catch {
+      setError(ka ? "კავშირის შეცდომა. სცადე თავიდან." : "Network error. Please try again.");
+    } finally {
+      setLoading(false);
     }
-
-    clear();
-    if (data.paymentUrl) {
-      window.location.href = data.paymentUrl;
-      return;
-    }
-
-    router.push(`/${locale}/order-confirmation/${data.order.id}`);
   };
 
-  return (
-    <div className="grid gap-8 lg:grid-cols-[1.4fr_0.8fr]">
-      <div className="space-y-6 rounded-[2rem] border border-border bg-white p-6 shadow-soft">
-        {!user ? (
-          <div className="grid gap-4 md:grid-cols-3">
-            <Input placeholder="Full name" value={form.guest.name} onChange={(event) => setField("guest.name", event.target.value)} />
-            <Input placeholder="Email" value={form.guest.email} onChange={(event) => setField("guest.email", event.target.value)} />
-            <Input placeholder="Phone" value={form.guest.phone} onChange={(event) => setField("guest.phone", event.target.value)} />
-          </div>
-        ) : null}
-        <div className="grid gap-4 md:grid-cols-2">
-          <Input placeholder="Full name" value={form.shippingAddress.fullName} onChange={(event) => setField("shippingAddress.fullName", event.target.value)} />
-          <Input placeholder="Phone" value={form.shippingAddress.phone} onChange={(event) => setField("shippingAddress.phone", event.target.value)} />
-          <Input placeholder="Email" value={form.shippingAddress.email} onChange={(event) => setField("shippingAddress.email", event.target.value)} />
-          <Input placeholder="City" value={form.shippingAddress.city} onChange={(event) => setField("shippingAddress.city", event.target.value)} />
-          <Input placeholder="Street" value={form.shippingAddress.street} onChange={(event) => setField("shippingAddress.street", event.target.value)} className="md:col-span-2" />
-          <Input placeholder="Postal code" value={form.shippingAddress.postalCode} onChange={(event) => setField("shippingAddress.postalCode", event.target.value)} />
-          <Select value={form.paymentProvider} onChange={(event) => setField("paymentProvider", event.target.value)}>
-            <option value="stripe">{locale === "ka" ? "ონლაინ ბარათით გადახდა" : "Online card payment"}</option>
-            <option value="installment">{locale === "ka" ? "ონლაინ განვადების მოთხოვნა" : "Online installment request"}</option>
-            <option value="cash">{locale === "ka" ? "ქეში / ხელით" : "Cash / manual"}</option>
-          </Select>
-          {form.paymentProvider === "installment" ? (
-            <>
-              <div className="md:col-span-2 space-y-3">
-                <p className="text-sm font-semibold text-slate-950">
-                  {locale === "ka" ? "აირჩიეთ ბანკი" : "Choose a bank"}
-                </p>
-                <div className="grid gap-3">
-                  {INSTALLMENT_BANKS.map((bank) => {
-                    const isSelected = form.installmentBank === bank.id;
+  if (!mounted) {
+    return <div className="h-96 animate-pulse rounded-2xl bg-white" />;
+  }
 
-                    return (
-                      <button
-                        key={bank.id}
-                        type="button"
-                        onClick={() => setField("installmentBank", bank.id)}
-                        className={`flex items-center gap-4 rounded-[1.5rem] border p-4 text-left transition ${isSelected ? bank.panelClass : "border-border bg-white hover:border-slate-300 hover:bg-slate-50"}`}
-                      >
-                        <InstallmentBankLogo bankId={bank.id} className="shrink-0" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-slate-950">
-                            {locale === "ka" ? bank.nameKa : bank.nameEn}
-                          </p>
-                          <p className="mt-1 text-sm text-slate-600">
-                            {locale === "ka"
-                              ? "განვადების განაცხადი გაგრძელდება არჩეული ბანკის მიხედვით"
-                              : "The installment request will continue with the selected bank"}
-                          </p>
-                        </div>
-                        <div className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${bank.badgeClass}`}>
-                          {bank.shortName}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <Select value={form.installmentMonths} onChange={(event) => setField("installmentMonths", event.target.value)}>
-                <option value="3">3 {locale === "ka" ? "თვე" : "months"}</option>
-                <option value="6">6 {locale === "ka" ? "თვე" : "months"}</option>
-                <option value="12">12 {locale === "ka" ? "თვე" : "months"}</option>
-                <option value="18">18 {locale === "ka" ? "თვე" : "months"}</option>
-                <option value="24">24 {locale === "ka" ? "თვე" : "months"}</option>
-              </Select>
-              <div className={`md:col-span-2 rounded-[1.5rem] border px-4 py-4 text-sm leading-7 text-slate-700 ${selectedBank.panelClass}`}>
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="space-y-2">
-                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                      {locale === "ka" ? "არჩეული ბანკი" : "Selected bank"}
-                    </p>
-                    <p className="text-base font-semibold text-slate-950">
-                      {locale === "ka" ? selectedBank.nameKa : selectedBank.nameEn}
-                    </p>
-                    <p>
-                      {locale === "ka"
-                        ? `განვადების განაცხადი შეიქმნება ${selectedBank.nameKa}-ის მიმართულებით.`
-                        : `The installment request will be prepared for ${selectedBank.nameEn}.`}
-                    </p>
-                  </div>
-                  <InstallmentBankLogo bankId={selectedBank.id} className="w-fit" />
-                </div>
-                <div className="mt-4 rounded-[1.25rem] bg-white/70 px-4 py-3">
-                  {locale === "ka"
-                    ? `სავარაუდო თვიური გადასახადი ${form.installmentMonths} თვეზე იქნება დაახლოებით ${(pricing.total / Number(form.installmentMonths || 12)).toFixed(2)} GEL. საბოლოო პირობები განისაზღვრება ბანკის მხრიდან.`
-                    : `The estimated monthly payment over ${form.installmentMonths} months is about ${(pricing.total / Number(form.installmentMonths || 12)).toFixed(2)} GEL. Final terms are determined by the bank.`}
-                </div>
-              </div>
-            </>
-          ) : null}
-        </div>
-        <Textarea placeholder="Order notes" rows={4} value={form.notes} onChange={(event) => setField("notes", event.target.value)} />
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
-        <Button onClick={submit} disabled={loading}>{loading ? "Processing..." : locale === "ka" ? "შეკვეთის დადასტურება" : "Place order"}</Button>
+  if (!items.length) {
+    return (
+      <div className="rounded-2xl border border-dashed border-border bg-white p-10 text-center">
+        <p className="text-slate-500">{ka ? "კალათა ცარიელია" : "Your cart is empty"}</p>
+        <Link href={`/${locale}/products`} className="mt-4 inline-flex rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white">
+          {ka ? "პროექტორების ნახვა" : "Browse projectors"}
+        </Link>
       </div>
-      <div className="rounded-[2rem] border border-border bg-white p-6 shadow-soft">
-        <h3 className="text-xl font-semibold text-slate-950">{locale === "ka" ? "შეკვეთის შეჯამება" : "Order summary"}</h3>
-        <div className="mt-5 space-y-3 text-sm text-slate-600">
-          <div className="flex justify-between"><span>Items</span><span>{pricing.count}</span></div>
-          <div className="flex justify-between"><span>Subtotal</span><span>{pricing.subtotal.toFixed(2)} GEL</span></div>
-          <div className="flex justify-between"><span>{locale === "ka" ? "Discount" : "Discount"}</span><span>{pricing.discount.toFixed(2)} GEL</span></div>
-          <div className="flex justify-between"><span>Shipping</span><span>{pricing.shipping.toFixed(2)} GEL</span></div>
-          {form.paymentProvider === "installment" ? (
-            <div className="rounded-[1.4rem] border border-border bg-slate-50 p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                {locale === "ka" ? "განვადების არხი" : "Installment channel"}
-              </p>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <InstallmentBankLogo bankId={selectedBank.id} className="max-w-[180px]" />
-                <div className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${selectedBank.badgeClass}`}>
-                  {selectedBank.shortName}
-                </div>
+    );
+  }
+
+  const fieldError = (key: string) =>
+    touched && errors[key] ? <p className="mt-1.5 text-xs font-medium text-red-600">{errors[key]}</p> : null;
+
+  const submitLabel =
+    method === "installment"
+      ? ka
+        ? "განვადების განაცხადის გაგზავნა"
+        : "Continue to installment"
+      : method === "cash"
+        ? ka
+          ? "შეკვეთის დადასტურება"
+          : "Place order"
+        : ka
+          ? `გადახდა · ${formatCurrency(pricing.total, currency)}`
+          : `Pay · ${formatCurrency(pricing.total, currency)}`;
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr] lg:items-start">
+      <div className="space-y-6">
+        {/* Contact & address */}
+        <section className="rounded-2xl border border-border bg-white p-5 sm:p-6">
+          <h2 className="text-lg font-bold text-ink">{ka ? "1. საკონტაქტო და მიწოდება" : "1. Contact & delivery"}</h2>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-ink">{ka ? "სახელი და გვარი" : "Full name"}</label>
+              <Input autoComplete="name" value={contact.name} onChange={(event) => setContact({ ...contact, name: event.target.value })} />
+              {fieldError("name")}
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-ink">{ka ? "ტელეფონი" : "Phone"}</label>
+              <Input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="5XX XX XX XX"
+                value={contact.phone}
+                onChange={(event) => setContact({ ...contact, phone: event.target.value })}
+              />
+              {fieldError("phone")}
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-sm font-medium text-ink">
+                {ka ? "ელფოსტა" : "Email"} <span className="font-normal text-slate-400">{ka ? "(არასავალდებულო)" : "(optional)"}</span>
+              </label>
+              <Input type="email" autoComplete="email" value={contact.email} onChange={(event) => setContact({ ...contact, email: event.target.value })} />
+              {fieldError("email")}
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-ink">{ka ? "ქალაქი" : "City"}</label>
+              <Select value={city} onChange={(event) => setCity(event.target.value as (typeof CITIES)[number])}>
+                {CITIES.map((item) => (
+                  <option key={item} value={item}>
+                    {ka ? CITY_KA[item] : item}
+                  </option>
+                ))}
+              </Select>
+              {city === "Other" ? (
+                <Input className="mt-2" placeholder={ka ? "ქალაქის / სოფლის სახელი" : "City / village"} value={otherCity} onChange={(event) => setOtherCity(event.target.value)} />
+              ) : null}
+              {fieldError("city")}
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-ink">{ka ? "მისამართი" : "Address"}</label>
+              <Input
+                autoComplete="street-address"
+                placeholder={ka ? "ქუჩა, ნომერი, ბინა" : "Street, number, apt."}
+                value={street}
+                onChange={(event) => setStreet(event.target.value)}
+              />
+              {fieldError("street")}
+            </div>
+          </div>
+          <p className={cn("mt-4 rounded-xl px-4 py-3 text-sm", isTbilisi ? "bg-green-50 text-green-800" : "bg-slate-100 text-slate-700")}>
+            {isTbilisi
+              ? ka
+                ? "თბილისში მიწოდება უფასოა და ნივთს შეკვეთის დღესვე მიიღებ."
+                : "Delivery in Tbilisi is free and same-day."
+              : ka
+                ? "რეგიონებში ნივთი იგზავნება წინასწარი გადახდის დღესვე."
+                : "For regions, the item ships the same day after prepayment."}
+          </p>
+        </section>
+
+        {/* Payment */}
+        <section className="rounded-2xl border border-border bg-white p-5 sm:p-6">
+          <h2 className="text-lg font-bold text-ink">{ka ? "2. გადახდის მეთოდი" : "2. Payment method"}</h2>
+          <div className="mt-5 grid gap-3" role="radiogroup">
+            {methods.map((item) => {
+              const selected = method === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={item.disabled}
+                  onClick={() => setMethod(item.id)}
+                  className={cn(
+                    "flex items-center gap-4 rounded-xl border-2 p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50",
+                    selected
+                      ? item.id === "installment"
+                        ? "border-bog bg-[#fff6ee]"
+                        : "border-ink bg-slate-50"
+                      : "border-border hover:border-ink/25"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "grid h-5 w-5 shrink-0 place-items-center rounded-full border-2",
+                      selected ? (item.id === "installment" ? "border-bog" : "border-ink") : "border-slate-300"
+                    )}
+                  >
+                    {selected ? <span className={cn("h-2.5 w-2.5 rounded-full", item.id === "installment" ? "bg-bog" : "bg-ink")} /> : null}
+                  </span>
+                  <item.icon className="h-5 w-5 shrink-0 text-slate-600" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-ink">{item.title}</span>
+                    <span className="block text-xs text-slate-500">{item.text}</span>
+                  </span>
+                  {item.id === "installment" ? <InstallmentBankLogo bankId={DEFAULT_INSTALLMENT_BANK} className="hidden sm:inline-flex [&_svg]:h-7" /> : null}
+                </button>
+              );
+            })}
+          </div>
+
+          {method === "installment" ? (
+            <div className="mt-4 rounded-xl border border-bog/30 bg-[#fff6ee] p-4">
+              <label className="mb-1.5 block text-sm font-medium text-ink">{ka ? "სასურველი ვადა" : "Preferred term"}</label>
+              <div className="flex flex-wrap gap-2">
+                {INSTALLMENT_MONTH_OPTIONS.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => setMonths(option)}
+                    className={cn(
+                      "rounded-lg border px-3 py-2 text-sm font-semibold transition",
+                      months === option ? "border-bog bg-bog text-white" : "border-border bg-white text-ink hover:border-bog/50"
+                    )}
+                  >
+                    {option} {ka ? "თვე" : "mo"}
+                  </button>
+                ))}
               </div>
+              <p className="mt-3 text-sm text-ink">
+                {ka ? "სავარაუდოდ" : "Approx."} <strong>~{formatCurrency(estimateMonthlyPayment(pricing.total, months), currency)}</strong>{" "}
+                {ka ? "თვეში" : "per month"}
+              </p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">
+                {ka
+                  ? "ზუსტ თანხას და პირობებს საქართველოს ბანკი განსაზღვრავს განაცხადის განხილვისას."
+                  : "The exact amount and terms are set by Bank of Georgia when reviewing your application."}
+              </p>
             </div>
           ) : null}
-          <div className="flex justify-between border-t border-border pt-3 text-base font-semibold text-slate-950"><span>Total</span><span>{pricing.total.toFixed(2)} GEL</span></div>
-        </div>
+
+          <div className="mt-5">
+            <label className="mb-1.5 block text-sm font-medium text-ink">
+              {ka ? "კომენტარი" : "Note"} <span className="font-normal text-slate-400">{ka ? "(არასავალდებულო)" : "(optional)"}</span>
+            </label>
+            <Textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
+          </div>
+        </section>
       </div>
+
+      {/* Summary */}
+      <aside className="rounded-2xl border border-border bg-white p-5 sm:p-6 lg:sticky lg:top-32">
+        <h2 className="text-lg font-bold text-ink">{ka ? "შეკვეთა" : "Your order"}</h2>
+        <ul className="mt-4 divide-y divide-border">
+          {items.map((item) => (
+            <li key={item.productId} className="flex gap-3 py-3">
+              <RemoteImage src={item.image} alt={item.name} width={64} height={64} sizes="64px" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-sm font-medium text-ink">{item.name}</p>
+                <p className="text-xs text-slate-500">× {item.quantity}</p>
+              </div>
+              <p className="shrink-0 text-sm font-semibold text-ink">{formatCurrency(item.price * item.quantity, currency)}</p>
+            </li>
+          ))}
+        </ul>
+        <dl className="mt-2 space-y-2 border-t border-border pt-4 text-sm text-slate-600">
+          <div className="flex justify-between">
+            <dt>{ka ? "მიწოდება" : "Delivery"}</dt>
+            <dd>{pricing.shipping > 0 ? formatCurrency(pricing.shipping, currency) : ka ? "უფასო" : "Free"}</dd>
+          </div>
+          {pricing.discount > 0 ? (
+            <div className="flex justify-between text-green-700">
+              <dt>{ka ? "ფასდაკლება" : "Discount"}</dt>
+              <dd>-{formatCurrency(pricing.discount, currency)}</dd>
+            </div>
+          ) : null}
+          <div className="flex justify-between pt-1 text-lg font-bold text-ink">
+            <dt>{ka ? "სულ" : "Total"}</dt>
+            <dd>{formatCurrency(pricing.total, currency)}</dd>
+          </div>
+        </dl>
+
+        {error ? <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p> : null}
+        {touched && Object.keys(errors).length ? (
+          <p className="mt-4 text-sm text-red-600">{ka ? "შეავსე მონიშნული ველები." : "Please fill in the highlighted fields."}</p>
+        ) : null}
+
+        <Button size="lg" variant={method === "installment" ? "bog" : "primary"} onClick={submit} disabled={loading} className="mt-5 w-full">
+          {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
+          {loading ? (ka ? "მუშავდება..." : "Processing...") : submitLabel}
+        </Button>
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-slate-500">
+          <Lock className="h-3.5 w-3.5" /> {ka ? "მონაცემები დაცულია" : "Your data is protected"}
+        </p>
+        <p className="mt-2 text-center text-xs text-slate-400">
+          {ka ? "შეკვეთით ეთანხმები " : "By ordering you accept the "}
+          <Link href={`/${locale}/terms-of-service`} className="underline">
+            {ka ? "მომსახურების პირობებს" : "terms of service"}
+          </Link>
+        </p>
+      </aside>
     </div>
   );
 }

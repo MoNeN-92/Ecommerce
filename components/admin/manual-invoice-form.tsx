@@ -128,7 +128,7 @@ export function ManualInvoiceForm({
 
       <Textarea rows={4} placeholder={messages.orders.notes} value={notes} onChange={(event) => setNotes(event.target.value)} />
 
-      <div className="space-y-4 rounded-[1.75rem] border border-black/[0.06] bg-[#faf7f2] p-5">
+      <div className="space-y-4 rounded-[1.75rem] border border-black/[0.06] bg-[#f5f6f8] p-5">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-semibold text-slate-950">{messages.orders.itemsTitle}</p>
           <Button type="button" variant="secondary" onClick={addItem}>

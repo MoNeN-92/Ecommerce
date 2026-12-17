@@ -1,15 +1,16 @@
 import { notFound } from "next/navigation";
-import { CreditCard, ShieldCheck, Truck } from "lucide-react";
+import Link from "next/link";
+import { Banknote, CalendarClock, ChevronRight, PhoneCall, Truck } from "lucide-react";
 import { ProductSharePanel } from "@/components/product/product-share-panel";
 import { JsonLd } from "@/components/seo/json-ld";
 import { ProductActions } from "@/components/product/product-actions";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductGrid } from "@/components/product/product-grid";
-import { Badge } from "@/components/ui/badge";
+import { estimateMonthlyPayment, MAX_INSTALLMENT_MONTHS } from "@/lib/installment-banks";
 import { buildProductMetadata } from "@/lib/seo/metadata";
 import { getProductBySlug, getRelatedProducts } from "@/lib/services/catalog";
 import { normalizeLocale } from "@/lib/i18n/config";
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { SITE_NAME, SITE_PHONE, SITE_PHONE_DISPLAY, SITE_URL } from "@/lib/site";
 import { formatCurrency, getLocaleCurrency } from "@/lib/utils";
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; slug: string }> }) {
@@ -41,7 +42,9 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
   }
 
   const related = await getRelatedProducts(normalized, product.slug, product.categorySlug);
-  const installmentEstimate = product.price / 12;
+  const installmentEstimate = estimateMonthlyPayment(product.price);
+  const currency = getLocaleCurrency(normalized);
+  const ka = normalized === "ka";
   const productUrl = `${SITE_URL}/${normalized}/product/${product.slug}`;
   const quickFacts =
     normalized === "ka"
@@ -70,7 +73,7 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
           {
             question: "აქვს თუ არა ონლაინ განვადება?",
             answer: product.installmentAvailable
-              ? `დიახ, ამ პროდუქტზე შესაძლებელია ონლაინ განვადების მოთხოვნა. სავარაუდო თვიური გადახდა 12 თვეზე არის დაახლოებით ${installmentEstimate.toFixed(2)} GEL.`
+              ? `დიახ, ამ პროდუქტზე შესაძლებელია ონლაინ განვადების მოთხოვნა. საქართველოს ბანკით, ${MAX_INSTALLMENT_MONTHS} თვემდე ვადით. სავარაუდო თვიური გადასახადი დაახლოებით ${installmentEstimate.toFixed(2)} ლარიდან იწყება, საბოლოო პირობებს ბანკი განსაზღვრავს.`
               : "არა, ამ პროდუქტზე ონლაინ განვადება ამ ეტაპზე გამორთულია."
           }
         ]
@@ -87,143 +90,144 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
           {
             question: "Are online installments available?",
             answer: product.installmentAvailable
-              ? `Yes, online installment requests are enabled for this product. The estimated monthly payment over 12 months is about ${installmentEstimate.toFixed(2)} GEL.`
+              ? `Yes, online installment requests are enabled for this product. Installments are offered by Bank of Georgia for up to ${MAX_INSTALLMENT_MONTHS} months, starting at roughly ${installmentEstimate.toFixed(2)} GEL per month. Final terms are set by the bank.`
               : "No, online installments are currently disabled for this product."
           }
         ];
 
+  const perks = ka
+    ? [
+        { icon: Truck, title: "უფასო მიწოდება თბილისში", text: "შეკვეთის დღესვე. რეგიონებში: წინასწარი გადახდით, იმავე დღეს გაიგზავნება." },
+        { icon: Banknote, title: "გადახდა კურიერთან", text: "თბილისში შეგიძლია გადაიხადო ნივთის მიღებისას." },
+        ...(product.installmentAvailable
+          ? [{ icon: CalendarClock, title: "ონლაინ განვადება", text: "საქართველოს ბანკით, ბანკში მისვლის გარეშე." }]
+          : [])
+      ]
+    : [
+        { icon: Truck, title: "Free delivery in Tbilisi", text: "Same day. Regions: prepaid, dispatched the same day." },
+        { icon: Banknote, title: "Pay on delivery", text: "In Tbilisi you can pay when you receive it." },
+        ...(product.installmentAvailable
+          ? [{ icon: CalendarClock, title: "Online installments", text: "With Bank of Georgia, no branch visit needed." }]
+          : [])
+      ];
+  const specEntries = Object.entries(product.specs ?? {});
+
   return (
-    <div className="container-shell space-y-12 py-10">
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1.08fr)_minmax(320px,420px)] xl:items-start">
-        <div className="min-w-0 space-y-6">
+    <div className="pb-6">
+      {/* Breadcrumbs */}
+      <nav className="container-shell flex items-center gap-1 overflow-hidden py-4 text-xs text-slate-500" aria-label="Breadcrumb">
+        <Link href={`/${normalized}`} className="shrink-0 hover:text-ink">{ka ? "მთავარი" : "Home"}</Link>
+        <ChevronRight className="h-3 w-3 shrink-0" />
+        <Link href={`/${normalized}/products`} className="shrink-0 hover:text-ink">{ka ? "პროექტორები" : "Projectors"}</Link>
+        <ChevronRight className="h-3 w-3 shrink-0" />
+        <span className="truncate text-ink">{product.name}</span>
+      </nav>
+
+      <div className="container-shell grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(340px,440px)] lg:items-start">
+        <div className="min-w-0">
           <ProductGallery images={product.images} alt={product.name} />
-          <div className="xl:hidden">
-            <div className="rounded-[2rem] border border-black/[0.06] bg-white p-5 shadow-[0_20px_60px_rgba(15,23,42,0.08)]">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#9a6f3a]">
-                {normalized === "ka" ? "სწრაფი შეძენა" : "Quick purchase"}
-              </p>
-              <div className="mt-4">
-                <ProductActions product={product} locale={normalized} />
-              </div>
-            </div>
-          </div>
-          <div className="rounded-[2rem] border border-border bg-white p-6 shadow-soft">
-            <div className="flex flex-wrap items-center gap-3">
-              <Badge>{product.brand}</Badge>
-              <span className="rounded-full border border-black/[0.06] px-3 py-1 text-xs font-semibold text-slate-600">
-                {product.categoryName}
-              </span>
-              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${product.stock > 0 ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
-                {product.stock > 0 ? (normalized === "ka" ? "მარაგშია" : "In stock") : normalized === "ka" ? "ამოწურულია" : "Out of stock"}
-              </span>
-            </div>
-            <div className="mt-6 grid gap-4 border-t border-border pt-6 sm:grid-cols-3">
-              {quickFacts.map((item) => (
-                <div key={item.label} className="rounded-[1.5rem] bg-[#faf7f2] px-4 py-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{item.label}</p>
-                  <p className="mt-2 text-sm font-semibold text-slate-950">{item.value}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-[2rem] border border-border bg-white p-6 shadow-soft">
-            <h2 className="text-xl font-semibold text-slate-950">{normalized === "ka" ? "სრული აღწერა" : "Full description"}</h2>
-            <p className="mt-4 text-base leading-8 text-slate-600">{product.description}</p>
-          </div>
-
-          <div className="rounded-[2rem] border border-border bg-white p-6 shadow-soft">
-            <h2 className="text-xl font-semibold text-slate-950">{normalized === 'ka' ? 'ტექნიკური მახასიათებლები' : 'Technical specifications'}</h2>
-            <div className="mt-4 divide-y divide-border text-sm">
-              {Object.entries(product.specs).map(([key, value]) => (
-                <div key={key} className="flex justify-between gap-6 py-3">
-                  <span className="capitalize text-slate-500">{key}</span>
-                  <span className="font-medium text-slate-950">{value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-[2rem] border border-border bg-white p-6 shadow-soft">
-            <h2 className="text-xl font-semibold text-slate-950">{normalized === "ka" ? "ხშირად დასმული კითხვები" : "Frequently asked questions"}</h2>
-            <div className="mt-4 space-y-4">
-              {faqItems.map((item) => (
-                <div key={item.question} className="rounded-[1.4rem] border border-border bg-slate-50 p-4">
-                  <h3 className="text-sm font-semibold text-slate-950">{item.question}</h3>
-                  <p className="mt-2 text-sm leading-7 text-slate-600">{item.answer}</p>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
 
-        <aside className="min-w-0 xl:sticky xl:top-28 xl:pt-6">
-          <div className="space-y-5 rounded-[2rem] border border-black/[0.06] bg-white p-6 shadow-[0_20px_60px_rgba(15,23,42,0.08)]">
-            <div className="space-y-4">
-              <div className="space-y-3">
-                <h1 className="font-display text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">{product.name}</h1>
-                <p className="text-base leading-8 text-slate-600">{product.shortDescription || product.description}</p>
-              </div>
-            </div>
+        <aside className="min-w-0 lg:sticky lg:top-32">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{product.brand}</p>
+          <h1 className="mt-2 font-display text-2xl font-bold leading-tight tracking-tight text-ink sm:text-3xl">{product.name}</h1>
+          {product.shortDescription ? <p className="mt-3 text-base leading-7 text-slate-600">{product.shortDescription}</p> : null}
 
-            <div className="space-y-3 border-t border-border pt-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#9a6f3a]">
-                {normalized === "ka" ? "შეკვეთის ინფორმაცია" : "Order information"}
-              </p>
-              <div className="flex flex-wrap items-end gap-4">
-                <span className="text-3xl font-bold text-slate-950">{formatCurrency(product.price, getLocaleCurrency(normalized))}</span>
-                {product.compareAtPrice ? <span className="text-lg text-slate-400 line-through">{formatCurrency(product.compareAtPrice, getLocaleCurrency(normalized))}</span> : null}
-              </div>
-            </div>
+          <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="text-3xl font-extrabold text-ink">{formatCurrency(product.price, currency)}</span>
+            {product.compareAtPrice ? (
+              <span className="text-lg text-slate-400 line-through">{formatCurrency(product.compareAtPrice, currency)}</span>
+            ) : null}
+            <span className={`ml-auto inline-flex items-center gap-1.5 text-sm font-medium ${product.stock > 0 ? "text-green-700" : "text-red-600"}`}>
+              <span className={`h-2 w-2 rounded-full ${product.stock > 0 ? "bg-green-500" : "bg-red-500"}`} />
+              {product.stock > 0 ? (ka ? "მარაგშია" : "In stock") : ka ? "ამოწურულია" : "Out of stock"}
+            </span>
+          </div>
 
-            <div className="grid gap-3">
-              <div className="rounded-[1.5rem] border border-border bg-[#fbf6ee] p-4">
-                <CreditCard className="h-5 w-5 text-[#9a6f3a]" />
-                <p className="mt-3 text-sm font-semibold text-slate-950">{normalized === "ka" ? "ონლაინ ყიდვა" : "Buy online"}</p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  {normalized === "ka" ? "ბარათით ონლაინ გადახდა შეკვეთის გაფორმებისას." : "Complete card payment securely on the checkout page."}
-                </p>
-              </div>
-              {product.installmentAvailable ? (
-                <div className="rounded-[1.5rem] border border-border bg-[#fbf6ee] p-4">
-                  <ShieldCheck className="h-5 w-5 text-[#9a6f3a]" />
-                  <p className="mt-3 text-sm font-semibold text-slate-950">{normalized === "ka" ? "ონლაინ განვადება" : "Online installments"}</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
-                    {normalized === "ka"
-                      ? `განვადების მოთხოვნა ხელმისაწვდომია. 12 თვეზე სავარაუდო გადასახადი დაახლოებით ${installmentEstimate.toFixed(2)} GEL არის.`
-                      : `Installment requests are available. The estimated monthly payment over 12 months is about ${installmentEstimate.toFixed(2)} GEL.`}
-                  </p>
+          <div className="mt-6">
+            <ProductActions product={product} locale={normalized} trackView />
+          </div>
+
+          <ul className="mt-6 divide-y divide-border rounded-2xl border border-border bg-white">
+            {perks.map((perk) => (
+              <li key={perk.title} className="flex gap-3 p-4">
+                <perk.icon className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" />
+                <div>
+                  <p className="text-sm font-semibold text-ink">{perk.title}</p>
+                  <p className="mt-0.5 text-sm leading-6 text-slate-600">{perk.text}</p>
                 </div>
-              ) : (
-                <div className="rounded-[1.5rem] border border-border bg-slate-50 p-4">
-                  <ShieldCheck className="h-5 w-5 text-slate-400" />
-                  <p className="mt-3 text-sm font-semibold text-slate-950">{normalized === "ka" ? "ონლაინ განვადება" : "Online installments"}</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">
-                    {normalized === "ka" ? "ამ პროდუქტზე ონლაინ განვადება ხელმისაწვდომი არ არის." : "Online installments are not available for this product."}
-                  </p>
-                </div>
-              )}
-              <div className="rounded-[1.5rem] border border-border bg-[#fbf6ee] p-4">
-                <Truck className="h-5 w-5 text-[#9a6f3a]" />
-                <p className="mt-3 text-sm font-semibold text-slate-950">{normalized === "ka" ? "მიწოდება" : "Delivery"}</p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  {normalized === "ka"
-                    ? "თბილისში საკურიერო მომსახურება უფასოა და შეკვეთის დღესვე ბარდებათ ნივთი. რეგიონებში ჯერ გადახდა უნდა განხორციელდეს და ნივთი გადახდის დღესვე იგზავნება."
-                    : "Courier delivery in Tbilisi is free and available on the same day. For regional shipments, payment is required in advance and the item is dispatched on the same day."}
-                </p>
-              </div>
-            </div>
-            <div className="hidden xl:block">
-              <ProductActions product={product} locale={normalized} />
-            </div>
+              </li>
+            ))}
+          </ul>
+
+          <a
+            href={`tel:${SITE_PHONE}`}
+            className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-slate-100 px-4 py-3 text-sm transition hover:bg-slate-200"
+          >
+            <span className="text-slate-600">{ka ? "კითხვა გაქვს? დაგვირეკე" : "Questions? Call us"}</span>
+            <span className="flex items-center gap-1.5 font-semibold text-ink">
+              <PhoneCall className="h-4 w-4" /> {SITE_PHONE_DISPLAY}
+            </span>
+          </a>
+
+          <div className="mt-4">
             <ProductSharePanel locale={normalized} title={product.name} url={productUrl} />
           </div>
         </aside>
       </div>
-      <section className="space-y-6">
-        <h2 className="font-display text-3xl font-bold tracking-tight text-slate-950">{normalized === 'ka' ? 'მსგავსი პროდუქტები' : 'Related products'}</h2>
-        <ProductGrid products={related} locale={normalized} />
-      </section>
+
+      {/* Details */}
+      <div className="container-shell mt-14 grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(340px,440px)]">
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-border bg-white p-6">
+            <h2 className="text-xl font-bold text-ink">{ka ? "აღწერა" : "Description"}</h2>
+            <p className="mt-4 whitespace-pre-line text-base leading-8 text-slate-700">{product.description}</p>
+          </section>
+
+          <section className="rounded-2xl border border-border bg-white p-6">
+            <h2 className="text-xl font-bold text-ink">{ka ? "ხშირად დასმული კითხვები" : "FAQ"}</h2>
+            <div className="mt-4 divide-y divide-border">
+              {faqItems.map((item) => (
+                <details key={item.question} className="group py-4">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-ink">
+                    {item.question}
+                    <ChevronRight className="h-4 w-4 shrink-0 transition group-open:rotate-90" />
+                  </summary>
+                  <p className="mt-3 text-sm leading-7 text-slate-600">{item.answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <section className="h-fit rounded-2xl border border-border bg-white p-6">
+            <h2 className="text-xl font-bold text-ink">{ka ? "მახასიათებლები" : "Specifications"}</h2>
+            <dl className="mt-4 divide-y divide-border text-sm">
+              {quickFacts.map((item) => (
+                <div key={item.label} className="flex justify-between gap-6 py-3">
+                  <dt className="text-slate-500">{item.label}</dt>
+                  <dd className="text-right font-medium text-ink">{item.value}</dd>
+                </div>
+              ))}
+              {specEntries.map(([key, value]) => (
+                <div key={key} className="flex justify-between gap-6 py-3">
+                  <dt className="capitalize text-slate-500">{key}</dt>
+                  <dd className="text-right font-medium text-ink">{String(value)}</dd>
+                </div>
+              ))}
+            </dl>
+        </section>
+      </div>
+
+      {related.length ? (
+        <section className="container-shell mt-16 space-y-6">
+          <h2 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">{ka ? "სხვა პროექტორები" : "More projectors"}</h2>
+          <ProductGrid products={related} locale={normalized} />
+        </section>
+      ) : null}
+
+      {/* Mobile sticky buy bar */}
+      <ProductActions product={product} locale={normalized} variant="sticky" />
       <JsonLd
         data={[
           {

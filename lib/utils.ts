@@ -7,12 +7,20 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * Deterministic price formatting (same output on the server and in every browser,
+ * so there are no hydration mismatches): "3 899 ₾", "162,46 ₾" (ka) / "3,899 ₾", "162.46 ₾" (en).
+ * `locale` accepts "ka-GE"/"ka" or "en-US"/"en".
+ */
 export function formatCurrency(value: number | string, locale = "ka-GE", currency = "GEL") {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2
-  }).format(Number(value));
+  const amount = Number(value) || 0;
+  const isKa = locale.startsWith("ka");
+  const fixed = Math.abs(amount).toFixed(2);
+  const [intPart, decPart] = fixed.split(".");
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, isKa ? "\u00a0" : ",");
+  const number = decPart === "00" ? grouped : `${grouped}${isKa ? "," : "."}${decPart}`;
+  const symbol = currency === "GEL" ? "₾" : currency;
+  return `${amount < 0 ? "-" : ""}${number}\u00a0${symbol}`;
 }
 
 export function getLocaleCurrency(locale: string) {

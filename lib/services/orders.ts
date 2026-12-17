@@ -131,7 +131,7 @@ export async function createOrder(input: unknown, userId?: string | null) {
         orderNumber: generateOrderNumber(),
         userId: userId ?? null,
         guestName: parsed.guest?.name,
-        guestEmail: parsed.guest?.email,
+        guestEmail: parsed.guest?.email || undefined,
         guestPhone: parsed.guest?.phone,
         locale: parsed.locale,
         currency: "GEL",

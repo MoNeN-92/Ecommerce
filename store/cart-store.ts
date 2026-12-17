@@ -16,6 +16,13 @@ type CartState = {
 
 const initialPricing = { subtotal: 0, shipping: 0, discount: 0, total: 0, count: 0 };
 
+/** Instant client-side estimate; the server response from /api/cart replaces it. */
+function localPricing(items: CartLineItem[]) {
+  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const count = items.reduce((sum, item) => sum + item.quantity, 0);
+  return { subtotal, shipping: 0, discount: 0, total: subtotal, count };
+}
+
 export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
@@ -30,18 +37,19 @@ export const useCartStore = create<CartState>()(
                 : entry
             )
           : [...get().items, item];
-        set({ items });
+        set({ items, pricing: localPricing(items) });
         void get().sync();
       },
       updateQuantity: (productId, quantity) => {
         const items = get().items
           .map((entry) => (entry.productId === productId ? { ...entry, quantity } : entry))
           .filter((entry) => entry.quantity > 0);
-        set({ items });
+        set({ items, pricing: localPricing(items) });
         void get().sync();
       },
       removeItem: (productId) => {
-        set({ items: get().items.filter((entry) => entry.productId !== productId) });
+        const items = get().items.filter((entry) => entry.productId !== productId);
+        set({ items, pricing: localPricing(items) });
         void get().sync();
       },
       clear: () => set({ items: [], pricing: initialPricing }),
@@ -51,13 +59,18 @@ export const useCartStore = create<CartState>()(
           set({ pricing: initialPricing });
           return;
         }
-        const response = await fetch("/api/cart", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        if (!response.ok) return;
-        const data = await response.json();
+        let data: { items: CartLineItem[]; pricing: CartState["pricing"] };
+        try {
+          const response = await fetch("/api/cart", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (!response.ok) return;
+          data = await response.json();
+        } catch {
+          return; // keep the local estimate
+        }
         set({
           items: data.items.map((item: CartLineItem) => {
             const existing = get().items.find((entry) => entry.productId === item.productId);

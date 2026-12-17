@@ -1,39 +1,76 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import { RemoteImage } from "@/components/ui/remote-image";
 import { formatCurrency, getLocaleCurrency } from "@/lib/utils";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { useCartStore } from "@/store/cart-store";
 
 export function CartList({ locale }: { locale: "ka" | "en" }) {
+  const ka = locale === "ka";
   const items = useCartStore((state) => state.items);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const removeItem = useCartStore((state) => state.removeItem);
+  const mounted = useHydrated();
+
+  if (!mounted) {
+    return <div className="h-40 animate-pulse rounded-2xl bg-white" />;
+  }
 
   if (!items.length) {
-    return <p className="rounded-[2rem] border border-dashed border-border bg-white p-10 text-center text-slate-500">{locale === "ka" ? "კალათა ცარიელია" : "Your cart is empty"}</p>;
+    return (
+      <div className="rounded-2xl border border-dashed border-border bg-white p-10 text-center">
+        <p className="text-slate-500">{ka ? "კალათა ცარიელია" : "Your cart is empty"}</p>
+        <Link href={`/${locale}/products`} className="mt-4 inline-flex rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white">
+          {ka ? "პროექტორების ნახვა" : "Browse projectors"}
+        </Link>
+      </div>
+    );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="divide-y divide-border rounded-2xl border border-border bg-white">
       {items.map((item) => (
-        <div key={item.productId} className="flex flex-col gap-4 rounded-[2rem] border border-border bg-white p-4 shadow-soft md:flex-row md:items-center">
-          <RemoteImage src={item.image} alt={item.name} width={120} height={120} sizes="120px" className="rounded-[1.5rem]" />
-          <div className="flex-1">
-            <p className="text-lg font-semibold text-slate-950">{item.name}</p>
-            <p className="text-sm text-slate-500">SKU: {item.slug}</p>
-            <p className="mt-2 text-sm font-semibold text-primary">{formatCurrency(item.price, getLocaleCurrency(locale))}</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <input
-              type="number"
-              min={1}
-              max={item.stock}
-              value={item.quantity}
-              onChange={(event) => updateQuantity(item.productId, Number(event.target.value))}
-              className="w-20 rounded-2xl border border-border px-3 py-2"
-            />
-            <Button variant="ghost" onClick={() => removeItem(item.productId)}>{locale === "ka" ? "წაშლა" : "Remove"}</Button>
+        <div key={item.productId} className="flex gap-4 p-4">
+          <Link href={`/${locale}/product/${item.slug}`} className="shrink-0">
+            <RemoteImage src={item.image} alt={item.name} width={96} height={96} sizes="96px" className="h-20 w-20 rounded-xl object-cover sm:h-24 sm:w-24" />
+          </Link>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Link href={`/${locale}/product/${item.slug}`} className="line-clamp-2 font-semibold text-ink">
+              {item.name}
+            </Link>
+            <p className="mt-1 text-sm font-bold text-ink">{formatCurrency(item.price, getLocaleCurrency(locale))}</p>
+            <div className="mt-auto flex items-center justify-between pt-3">
+              <div className="inline-flex items-center rounded-xl border border-border">
+                <button
+                  type="button"
+                  aria-label="-"
+                  onClick={() => updateQuantity(item.productId, Math.max(1, item.quantity - 1))}
+                  className="grid h-9 w-9 place-items-center text-ink disabled:opacity-40"
+                  disabled={item.quantity <= 1}
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="w-8 text-center text-sm font-semibold">{item.quantity}</span>
+                <button
+                  type="button"
+                  aria-label="+"
+                  onClick={() => updateQuantity(item.productId, Math.min(item.stock || 20, item.quantity + 1))}
+                  className="grid h-9 w-9 place-items-center text-ink disabled:opacity-40"
+                  disabled={item.stock > 0 && item.quantity >= item.stock}
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => removeItem(item.productId)}
+                className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-red-600"
+              >
+                <Trash2 className="h-4 w-4" /> {ka ? "წაშლა" : "Remove"}
+              </button>
+            </div>
           </div>
         </div>
       ))}

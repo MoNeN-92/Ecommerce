@@ -1,4 +1,9 @@
-export type InstallmentBankId = "TBC Bank" | "Bank of Georgia" | "Credo";
+/**
+ * Installment partners. Only Bank of Georgia is active right now.
+ * To add another bank later, add it to INSTALLMENT_BANKS and to
+ * components/shared/installment-bank-logo.tsx.
+ */
+export type InstallmentBankId = "Bank of Georgia";
 
 export type InstallmentBankInfo = {
   id: InstallmentBankId;
@@ -12,34 +17,33 @@ export type InstallmentBankInfo = {
 
 export const INSTALLMENT_BANKS: InstallmentBankInfo[] = [
   {
-    id: "TBC Bank",
-    nameKa: "თიბისი ბანკი",
-    nameEn: "TBC Bank",
-    shortName: "TBC",
-    accentClass: "border-[#00a3e0]/25 bg-[#ecf9ff] hover:border-[#00a3e0]/50 hover:bg-[#e0f5ff]",
-    panelClass: "border-[#00a3e0]/22 bg-[#ecf9ff]",
-    badgeClass: "bg-[#00a3e0] text-white"
-  },
-  {
     id: "Bank of Georgia",
     nameKa: "საქართველოს ბანკი",
     nameEn: "Bank of Georgia",
     shortName: "BOG",
     accentClass: "border-[#ff6a00]/25 bg-[#fff5eb] hover:border-[#ff6a00]/50 hover:bg-[#ffefe0]",
-    panelClass: "border-[#ff6a00]/22 bg-[#fff5eb]",
+    panelClass: "border-[#ff6a00]/30 bg-[#fff5eb]",
     badgeClass: "bg-[#ff6a00] text-white"
-  },
-  {
-    id: "Credo",
-    nameKa: "კრედო ბანკი",
-    nameEn: "Credo Bank",
-    shortName: "Credo",
-    accentClass: "border-[#f2b705]/25 bg-[#fffbea] hover:border-[#f2b705]/50 hover:bg-[#fff5d1]",
-    panelClass: "border-[#f2b705]/22 bg-[#fffbea]",
-    badgeClass: "bg-[#f2b705] text-slate-950"
   }
 ];
 
+export const DEFAULT_INSTALLMENT_BANK: InstallmentBankId = "Bank of Georgia";
+
+/** Month options offered in checkout. Final terms are set by the bank. */
+export const INSTALLMENT_MONTH_OPTIONS = [3, 6, 12, 18, 24] as const;
+export const DEFAULT_INSTALLMENT_MONTHS = 12;
+/** Longest term, used for the "from X ₾ / month" teaser on cards. */
+export const MAX_INSTALLMENT_MONTHS = 24;
+
 export function getInstallmentBankInfo(bankId: string) {
   return INSTALLMENT_BANKS.find((bank) => bank.id === bankId) ?? INSTALLMENT_BANKS[0];
+}
+
+/**
+ * Rough monthly amount (price / months) for display only.
+ * The real amount depends on the bank's interest and approval.
+ */
+export function estimateMonthlyPayment(price: number, months: number = MAX_INSTALLMENT_MONTHS) {
+  if (!months || months <= 0) return price;
+  return Math.ceil((price / months) * 100) / 100;
 }

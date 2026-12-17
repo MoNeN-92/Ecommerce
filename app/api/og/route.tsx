@@ -41,7 +41,7 @@ export async function GET(request: Request) {
           flexDirection: "column",
           justifyContent: "space-between",
           background:
-            "radial-gradient(circle at top left, rgba(185,139,82,0.28), transparent 34%), linear-gradient(135deg, #f7f1e8 0%, #ffffff 48%, #eef3fb 100%)",
+            "radial-gradient(circle at top left, rgba(91,76,245,0.28), transparent 34%), linear-gradient(135deg, #f5f6f8 0%, #ffffff 48%, #eef3fb 100%)",
           color: "#0f172a",
           fontFamily: "serif",
           padding: "28px"
@@ -70,8 +70,8 @@ export async function GET(request: Request) {
                 alignSelf: "flex-start",
                 padding: "12px 18px",
                 borderRadius: 999,
-                background: "rgba(185,139,82,0.12)",
-                color: "#9a6f3a",
+                background: "rgba(91,76,245,0.12)",
+                color: "#5b4cf5",
                 fontSize: 24,
                 fontWeight: 700,
                 letterSpacing: "0.16em",
@@ -125,7 +125,7 @@ export async function GET(request: Request) {
                   width: 14,
                   height: 14,
                   borderRadius: 999,
-                  background: "#9a6f3a"
+                  background: "#5b4cf5"
                 }}
               />
               {locale === "ka" ? "ონლაინ მაღაზია საქართველოში" : "Online store in Georgia"}

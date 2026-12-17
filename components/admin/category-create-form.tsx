@@ -204,7 +204,7 @@ export function CategoryCreateForm({ locale }: { locale: AdminLocale }) {
         {messages.categories.featuredToggle}
       </label>
 
-      <div className="rounded-[1.75rem] border border-black/[0.06] bg-[#faf7f2] p-5">
+      <div className="rounded-[1.75rem] border border-black/[0.06] bg-[#f5f6f8] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-slate-950">{messages.categories.imageTitle}</p>

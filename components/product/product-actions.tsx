@@ -1,39 +1,44 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Heart } from "lucide-react";
+import { Check, ShoppingBag } from "lucide-react";
 import { useEffect, useState } from "react";
-import { InstallmentBankModal } from "@/components/product/installment-bank-modal";
 import { Button } from "@/components/ui/button";
+import { trackEvent } from "@/lib/analytics/track";
+import { DEFAULT_INSTALLMENT_BANK, estimateMonthlyPayment } from "@/lib/installment-banks";
+import { cn, formatCurrency, getLocaleCurrency } from "@/lib/utils";
 import { useCartStore } from "@/store/cart-store";
 import { useRecentlyViewedStore } from "@/store/recently-viewed-store";
-import { useWishlistStore } from "@/store/wishlist-store";
 import type { ProductDetailItem } from "@/types";
 
-export function ProductActions({ product, locale }: { product: ProductDetailItem; locale: "ka" | "en" }) {
+type Variant = "panel" | "sticky";
+
+export function ProductActions({
+  product,
+  locale,
+  variant = "panel",
+  trackView = false
+}: {
+  product: ProductDetailItem;
+  locale: "ka" | "en";
+  variant?: Variant;
+  /** Send ViewContent once per page — enable on a single instance only. */
+  trackView?: boolean;
+}) {
   const router = useRouter();
   const addItem = useCartStore((state) => state.addItem);
-  const wishlist = useWishlistStore((state) => state.items);
-  const toggle = useWishlistStore((state) => state.toggle);
   const pushRecent = useRecentlyViewedStore((state) => state.push);
-  const [isInstallmentModalOpen, setIsInstallmentModalOpen] = useState(false);
+  const [added, setAdded] = useState(false);
+  const ka = locale === "ka";
+  const currency = getLocaleCurrency(locale);
+  const inStock = product.stock > 0;
+  const monthly = estimateMonthlyPayment(product.price);
 
   useEffect(() => {
+    if (!trackView) return;
     pushRecent(product.slug);
-  }, [product.slug, pushRecent]);
-
-  const toggleWishlist = async () => {
-    toggle(product.id);
-    try {
-      await fetch('/api/wishlist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId: product.id })
-      });
-    } catch {
-      // Keep local wishlist working even if account sync is unavailable.
-    }
-  };
+    trackEvent("ViewContent", { value: product.price, contentIds: [product.id], contentName: product.name });
+  }, [trackView, product.slug, product.id, product.price, product.name, pushRecent]);
 
   const cartPayload = {
     productId: product.id,
@@ -46,47 +51,69 @@ export function ProductActions({ product, locale }: { product: ProductDetailItem
     stock: product.stock
   };
 
-  const beginCheckout = (method: "stripe" | "installment", bank?: string) => {
+  const addToCart = () => {
     addItem(cartPayload);
+    trackEvent("AddToCart", { value: product.price, contentIds: [product.id], contentName: product.name, numItems: 1 });
+    setAdded(true);
+    window.setTimeout(() => setAdded(false), 2200);
+  };
+
+  const beginCheckout = (method: "stripe" | "installment") => {
+    // "Buy now" should check out exactly this product, not whatever else is in the cart.
+    const alreadyInCart = useCartStore.getState().items.some((item) => item.productId === product.id);
+    if (!alreadyInCart) addItem(cartPayload);
+    trackEvent("InitiateCheckout", { value: product.price, contentIds: [product.id], contentName: product.name, numItems: 1 });
     const params = new URLSearchParams({ method });
-
-    if (bank) {
-      params.set("bank", bank);
-    }
-
+    if (method === "installment") params.set("bank", DEFAULT_INSTALLMENT_BANK);
     router.push(`/${locale}/checkout?${params.toString()}`);
   };
 
+  if (variant === "sticky") {
+    return (
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-white/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 shadow-[0_-10px_30px_rgba(11,13,20,0.08)] backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-xl items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-lg font-bold leading-tight text-ink">{formatCurrency(product.price, currency)}</p>
+            {product.installmentAvailable ? (
+              <p className="truncate text-xs font-medium text-bog">
+                {ka ? "თვეში" : "from"} ~{formatCurrency(monthly, currency)}
+                {ka ? "-დან" : "/mo"}
+              </p>
+            ) : null}
+          </div>
+          {product.installmentAvailable ? (
+            <Button variant="bog" disabled={!inStock} onClick={() => beginCheckout("installment")} className="px-4">
+              {ka ? "განვადება" : "Installment"}
+            </Button>
+          ) : null}
+          <Button variant="primary" disabled={!inStock} onClick={() => beginCheckout("stripe")} className="px-5">
+            {ka ? "ყიდვა" : "Buy"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-      <Button onClick={() => addItem(cartPayload)} className="order-1 w-full sm:order-none sm:w-auto">
-        {locale === "ka" ? "კალათაში დამატება" : "Add to cart"}
+    <div className="grid gap-3">
+      <Button size="lg" variant="primary" disabled={!inStock} onClick={() => beginCheckout("stripe")} className="w-full">
+        {inStock ? (ka ? "ყიდვა ახლავე" : "Buy now") : ka ? "ამოწურულია" : "Out of stock"}
       </Button>
-      <Button
-        variant="secondary"
-        onClick={() => setIsInstallmentModalOpen(true)}
-        disabled={!product.installmentAvailable}
-        className="order-2 w-full border-[#b98b52]/25 bg-[#fbf6ee] text-slate-950 hover:bg-[#f6eddf] disabled:cursor-not-allowed disabled:opacity-55 sm:order-none sm:w-auto"
-        title={!product.installmentAvailable ? (locale === "ka" ? "ამ პროდუქტზე განვადება გამორთულია" : "Installments are disabled for this product") : undefined}
-      >
-        {locale === "ka" ? "ონლაინ განვადება" : "Online installments"}
+
+      {product.installmentAvailable ? (
+        <Button size="lg" variant="bog" disabled={!inStock} onClick={() => beginCheckout("installment")} className="w-full flex-col gap-0 py-3">
+          <span>{ka ? "განვადებით ყიდვა" : "Buy in installments"}</span>
+          <span className="text-xs font-medium opacity-90">
+            {ka ? "საქართველოს ბანკი · თვეში" : "Bank of Georgia · from"} ~{formatCurrency(monthly, currency)}
+            {ka ? "-დან" : "/mo"}
+          </span>
+        </Button>
+      ) : null}
+
+      <Button variant="secondary" disabled={!inStock} onClick={addToCart} className={cn("w-full", added && "border-green-600 text-green-700")}>
+        {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
+        {added ? (ka ? "კალათაში დაემატა" : "Added to cart") : ka ? "კალათაში დამატება" : "Add to cart"}
       </Button>
-      <Button variant="secondary" onClick={() => beginCheckout("stripe")} className="order-3 w-full sm:order-none sm:w-auto">
-        {locale === "ka" ? "ონლაინ ყიდვა" : "Buy online"}
-      </Button>
-      <Button variant="ghost" onClick={toggleWishlist} className="order-4 w-full gap-2 sm:order-none sm:w-auto">
-        <Heart className={`h-4 w-4 ${wishlist.includes(product.id) ? "fill-current text-red-500" : ""}`} />
-        {locale === "ka" ? "სურვილებში" : "Wishlist"}
-      </Button>
-      <InstallmentBankModal
-        locale={locale}
-        open={isInstallmentModalOpen}
-        onClose={() => setIsInstallmentModalOpen(false)}
-        onSelect={(bankId) => {
-          setIsInstallmentModalOpen(false);
-          beginCheckout("installment", bankId);
-        }}
-      />
     </div>
   );
 }

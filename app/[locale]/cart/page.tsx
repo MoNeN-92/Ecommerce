@@ -11,9 +11,12 @@ export default async function CartPage({ params }: { params: Promise<{ locale: s
   const normalized = normalizeLocale(locale);
 
   return (
-    <div className="container-shell grid gap-8 py-10 lg:grid-cols-[1.1fr_0.55fr]">
-      <CartList locale={normalized} />
-      <CartSummary locale={normalized} />
+    <div className="container-shell py-8 sm:py-10">
+      <h1 className="font-display text-3xl font-bold tracking-tight text-ink">{normalized === "ka" ? "კალათა" : "Cart"}</h1>
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_0.6fr]">
+        <CartList locale={normalized} />
+        <CartSummary locale={normalized} />
+      </div>
     </div>
   );
 }

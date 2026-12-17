@@ -23,12 +23,12 @@ export function InstallmentBankModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4" onClick={onClose}>
       <div
-        className="w-full max-w-xl rounded-[2rem] border border-black/[0.06] bg-white p-5 shadow-[0_24px_70px_rgba(15,23,42,0.24)] sm:p-6"
+        className="w-full max-w-xl rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_24px_70px_rgba(15,23,42,0.24)] sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#9a6f3a]">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#5b4cf5]">
               {locale === "ka" ? "ონლაინ განვადება" : "Online installments"}
             </p>
             <h3 className="mt-3 text-2xl font-semibold text-slate-950">
@@ -56,7 +56,7 @@ export function InstallmentBankModal({
               key={bank.id}
               type="button"
               onClick={() => onSelect(bank.id)}
-              className={`flex w-full items-center gap-4 rounded-[1.6rem] border p-4 text-left transition ${bank.accentClass}`}
+              className={`flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition ${bank.accentClass}`}
             >
               <InstallmentBankLogo bankId={bank.id} className="shrink-0" />
               <div className="min-w-0">

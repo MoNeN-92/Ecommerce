@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
-import { Noto_Sans_Georgian, Noto_Serif_Georgian } from "next/font/google";
-import type { Metadata } from "next";
+import { Noto_Sans_Georgian } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import { Providers } from "@/components/providers";
 import { GoogleAnalytics } from "@/components/seo/google-analytics";
+import { MetaPixel } from "@/components/seo/meta-pixel";
 import { JsonLd } from "@/components/seo/json-ld";
 import {
   COMPANY_IDENTIFIER,
@@ -18,17 +19,24 @@ import {
 } from "@/lib/site";
 import "./globals.css";
 
-const fontSans = Noto_Serif_Georgian({
-  subsets: ["georgian"],
+// One clean sans family for body and headings (the old serif body text looked dated).
+const fontSans = Noto_Sans_Georgian({
+  subsets: ["georgian", "latin"],
+  weight: ["400", "500", "600", "700", "800"],
   variable: "--font-sans",
   display: "swap"
 });
 
 const fontDisplay = Noto_Sans_Georgian({
-  subsets: ["georgian"],
+  subsets: ["georgian", "latin"],
+  weight: ["700", "800"],
   variable: "--font-display",
   display: "swap"
 });
+
+export const viewport: Viewport = {
+  themeColor: "#07080d"
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -56,6 +64,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="ka" suppressHydrationWarning>
       <head>
         <GoogleAnalytics />
+        <MetaPixel />
       </head>
       <body className={`${fontSans.variable} ${fontDisplay.variable} bg-background font-sans text-foreground antialiased`}>
         <Providers>

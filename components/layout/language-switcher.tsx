@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Globe } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 export function LanguageSwitcher({ locale }: { locale: "ka" | "en" }) {
   const pathname = usePathname() ?? `/${locale}`;
@@ -12,9 +11,7 @@ export function LanguageSwitcher({ locale }: { locale: "ka" | "en" }) {
   return (
     <Link
       href={target || (locale === "ka" ? "/en" : "/ka")}
-      className={cn(
-        "inline-flex items-center gap-2 rounded-full border border-black/[0.07] bg-white/90 px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:text-slate-950"
-      )}
+      className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-border bg-white px-3 text-sm font-semibold text-ink transition hover:border-ink/25"
     >
       <Globe className="h-4 w-4" />
       {locale === "ka" ? "EN" : "KA"}

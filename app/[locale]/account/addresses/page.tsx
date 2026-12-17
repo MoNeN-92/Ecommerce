@@ -9,10 +9,10 @@ export default async function AddressesPage() {
   });
 
   return (
-    <div className="space-y-4 rounded-[2rem] border border-border bg-white p-8 shadow-soft">
+    <div className="space-y-4 rounded-3xl border border-border bg-white p-8 shadow-soft">
       <h1 className="font-display text-3xl font-bold tracking-tight text-slate-950">Addresses</h1>
       {addresses.map((address) => (
-        <div key={address.id} className="rounded-[1.5rem] border border-border p-5">
+        <div key={address.id} className="rounded-2xl border border-border p-5">
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="font-semibold text-slate-950">{address.fullName}</p>

@@ -34,7 +34,7 @@ export function RegisterForm() {
   };
 
   return (
-    <div className="space-y-4 rounded-[2rem] border border-border bg-white p-8 shadow-soft">
+    <div className="space-y-4 rounded-3xl border border-border bg-white p-8 shadow-soft">
       <Input placeholder="Full name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
       <Input placeholder="Email" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
       <Input placeholder="Phone" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />

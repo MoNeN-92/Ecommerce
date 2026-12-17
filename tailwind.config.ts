@@ -19,19 +19,29 @@ const config: Config = {
         primary: "var(--primary)",
         "primary-foreground": "var(--primary-foreground)",
         accent: "var(--accent)",
+        "accent-soft": "var(--accent-soft)",
+        beam: "var(--beam)",
+        bog: "var(--bog)",
+        ink: {
+          DEFAULT: "#0b0d14",
+          800: "#14171f",
+          700: "#1c2030",
+          600: "#2a2f40"
+        },
         success: "var(--success)",
         warning: "var(--warning)",
         danger: "var(--danger)"
       },
       boxShadow: {
-        soft: "0 18px 50px rgba(15, 23, 42, 0.08)"
+        soft: "0 18px 50px rgba(11, 13, 20, 0.06)",
+        glow: "0 20px 60px rgba(91, 76, 245, 0.35)"
       },
       fontFamily: {
         sans: ["var(--font-sans)", "sans-serif"],
         display: ["var(--font-display)", "sans-serif"]
       },
       backgroundImage: {
-        hero: "radial-gradient(circle at top, rgba(251, 191, 36, 0.22), transparent 40%), linear-gradient(135deg, #eff6ff, #ffffff 60%)"
+        hero: "radial-gradient(circle at top right, rgba(139, 125, 255, 0.28), transparent 55%), #07080d"
       }
     }
   },

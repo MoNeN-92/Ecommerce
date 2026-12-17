@@ -30,16 +30,16 @@ export async function generateMetadata({
 
   return buildPageMetadata({
     locale: normalized,
-    title: normalized === "ka" ? "ყველა პროდუქტი" : "All Products",
+    title: normalized === "ka" ? "პროექტორები: ფასები და განვადება" : "Projectors: prices and installments",
     description:
       normalized === "ka"
-        ? "იხილეთ ელექტრონიკის, აუდიოსა და აქსესუარების სრული კატალოგი ფასით, ბრენდით და კატეგორიით."
-        : "Browse the full catalog of electronics, audio, and accessories by price, brand, and category.",
+        ? "პროექტორების სრული კატალოგი ფასით და მახასიათებლებით. უფასო მიწოდება თბილისში და ონლაინ განვადება."
+        : "Full projector catalog with prices and specs. Free delivery in Tbilisi and online installments.",
     path: `/${normalized}/products`,
     keywords:
       normalized === "ka"
-        ? ["ყველა პროდუქტი", "ტექნიკის კატალოგი", "ელექტრონიკა", "ფასები"]
-        : ["all products", "electronics catalog", "gadgets", "prices"],
+        ? ["პროექტორები", "პროექტორის ფასი", "პროექტორი განვადებით", "მინი პროექტორი"]
+        : ["projectors", "projector price", "projector installments", "mini projector"],
     noIndex: hasFilters
   });
 }
@@ -61,7 +61,7 @@ export default async function ProductsPage({
   ]);
 
   return (
-    <div className="container-shell space-y-8 py-10">
+    <div className="container-shell space-y-6 py-8 sm:py-10">
       <JsonLd
         data={[
           {
@@ -106,7 +106,11 @@ export default async function ProductsPage({
           }
         ]}
       />
-      <SectionHeading eyebrow="Catalog" title={normalized === "ka" ? "ყველა პროდუქტი" : "All products"} description={`${products.total} items`} />
+      <SectionHeading
+        eyebrow={normalized === "ka" ? "კატალოგი" : "Catalog"}
+        title={normalized === "ka" ? "პროექტორები" : "Projectors"}
+        description={normalized === "ka" ? `${products.total} პროდუქტი` : `${products.total} products`}
+      />
       <ProductFilters locale={normalized} brands={brands} categories={categories.map((category) => ({ slug: category.slug, name: category.name }))} />
       <ProductGrid products={products.items} locale={normalized} />
     </div>

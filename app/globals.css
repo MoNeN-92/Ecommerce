@@ -2,29 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Joker Shops — projector store theme
+ * Ink (near-black) + "beam" indigo/violet accent on a cool neutral canvas.
+ * Dark "cinema" sections use .cinema; the rest of the site stays light so
+ * content pages, cart and admin remain readable.
+ */
 :root {
-  --background: #f6f2eb;
-  --foreground: #111827;
-  --muted: #667085;
-  --border: rgba(17, 24, 39, 0.08);
+  --background: #f5f6f8;
+  --foreground: #0b0d14;
+  --muted: #5b6474;
+  --border: rgba(11, 13, 20, 0.09);
   --card: #ffffff;
-  --primary: #162033;
+  --primary: #0b0d14;
   --primary-foreground: #ffffff;
-  --accent: #b98b52;
+  --accent: #5b4cf5;
+  --accent-soft: #eeecff;
+  --beam: #8b7dff;
   --success: #16a34a;
   --warning: #d97706;
   --danger: #dc2626;
+  --bog: #ff6a00;
 }
 
 html {
   scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
   min-height: 100vh;
-  background:
-    radial-gradient(circle at top left, rgba(185, 139, 82, 0.12), transparent 28%),
-    linear-gradient(180deg, #f9f6f1 0%, #f4efe7 22%, #fcfbf9 100%);
+  background: var(--background);
   color: var(--foreground);
 }
 
@@ -43,33 +51,66 @@ button {
   @apply mx-auto max-w-7xl px-4 sm:px-6 lg:px-8;
 }
 
-@media (max-width: 640px) {
-  .container-shell {
-    padding-left: 1rem;
-    padding-right: 1rem;
-  }
+/* Dark cinema surface with a soft projector-beam glow */
+.cinema {
+  position: relative;
+  isolation: isolate;
+  background-color: #07080d;
+  color: #f4f5f8;
 }
 
+.cinema::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 70% at 85% 10%, rgba(139, 125, 255, 0.28), transparent 60%),
+    radial-gradient(45% 55% at 10% 100%, rgba(91, 76, 245, 0.18), transparent 70%);
+}
+
+/* Light cone used behind hero product imagery */
+.beam {
+  background: conic-gradient(from 200deg at 0% 50%, transparent 0deg, rgba(139, 125, 255, 0.35) 18deg, transparent 40deg);
+  filter: blur(18px);
+}
+
+.surface {
+  @apply rounded-2xl border border-border bg-white;
+}
+
+.eyebrow {
+  @apply text-xs font-semibold uppercase tracking-[0.06em] text-[var(--accent)];
+}
+
+/* Kept for older pages that still reference these helpers */
 .glass-card {
-  @apply rounded-[2rem] border border-black/[0.05] bg-white/85 shadow-soft backdrop-blur;
+  @apply rounded-2xl border border-border bg-white/90 shadow-soft backdrop-blur;
 }
 
 .premium-panel {
-  background:
-    radial-gradient(circle at top right, rgba(185, 139, 82, 0.1), transparent 28%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(250, 246, 239, 0.98) 100%);
+  background: #ffffff;
 }
 
 .premium-outline {
-  border: 1px solid rgba(17, 24, 39, 0.06);
-  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.07);
+  border: 1px solid var(--border);
+  box-shadow: 0 18px 50px rgba(11, 13, 20, 0.06);
 }
 
 .text-gradient {
-  background: linear-gradient(135deg, #111827 0%, #2a3954 60%, #b98b52 100%);
+  background: linear-gradient(120deg, #ffffff 0%, #d9d4ff 55%, #8b7dff 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
 }
 
 @media print {

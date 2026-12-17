@@ -11,7 +11,7 @@ export default function SignInPage() {
       <div className="mx-auto max-w-md space-y-6 text-center">
         <h1 className="font-display text-4xl font-bold tracking-tight text-slate-950">Sign in</h1>
         <p className="text-slate-600">Sign in to your account or create a new one to track orders and save your details.</p>
-        <Suspense fallback={<div className="rounded-[2rem] border border-border bg-white p-8 shadow-soft" />}>
+        <Suspense fallback={<div className="rounded-3xl border border-border bg-white p-8 shadow-soft" />}>
           <SignInForm />
         </Suspense>
       </div>

@@ -1,32 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { useCartStore } from "@/store/cart-store";
-import { useWishlistStore } from "@/store/wishlist-store";
 
 export function HeaderActions({ locale }: { locale: "ka" | "en" }) {
   const cartCount = useCartStore((state) => state.items.reduce((sum, item) => sum + item.quantity, 0));
-  const wishlistCount = useWishlistStore((state) => state.items.length);
+  // Cart lives in localStorage — render the count only after hydration.
+  const mounted = useHydrated();
 
   return (
-    <div className="flex items-center gap-3">
-      <Link href={`/${locale}/wishlist`} className="relative rounded-full border border-black/[0.07] bg-white/90 p-3 text-slate-700 transition hover:border-slate-300 hover:text-slate-950">
-        <Heart className="h-4 w-4" />
-        {wishlistCount ? (
-          <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-[var(--primary-foreground)]">
-            {wishlistCount}
-          </span>
-        ) : null}
-      </Link>
-      <Link href={`/${locale}/cart`} className="relative rounded-full border border-black/[0.07] bg-white/90 p-3 text-slate-700 transition hover:border-slate-300 hover:text-slate-950">
-        <ShoppingBag className="h-4 w-4" />
-        {cartCount ? (
-          <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-[var(--primary-foreground)]">
-            {cartCount}
-          </span>
-        ) : null}
-      </Link>
-    </div>
+    <Link
+      href={`/${locale}/cart`}
+      aria-label={locale === "ka" ? "კალათა" : "Cart"}
+      className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-white text-ink transition hover:border-ink/25"
+    >
+      <ShoppingBag className="h-5 w-5" />
+      {mounted && cartCount ? (
+        <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[var(--accent)] px-1 text-[11px] font-bold text-white">
+          {cartCount}
+        </span>
+      ) : null}
+    </Link>
   );
 }

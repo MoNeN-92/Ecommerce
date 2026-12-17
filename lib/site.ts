@@ -1,9 +1,9 @@
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 export const SITE_NAME = "Joker Shops";
 export const SITE_DESCRIPTION_KA =
-  "ტექნიკისა და აქსესუარების ონლაინ მაღაზია საქართველოში უსაფრთხო შეკვეთით და სწრაფი მიწოდებით.";
+  "პროექტორების ონლაინ მაღაზია საქართველოში: სახლის კინო, ოფისი, თამაში. უფასო მიწოდება თბილისში და ონლაინ განვადება.";
 export const SITE_DESCRIPTION_EN =
-  "Online store for electronics and accessories in Georgia with secure ordering and fast delivery.";
+  "Projector store in Georgia for home cinema, office and gaming. Free delivery in Tbilisi and online installments.";
 export const COMPANY_NAME = "ინდ. მეწარმე სმოლ მოლი";
 export const COMPANY_IDENTIFIER = "45001029949";
 export const SITE_EMAIL = "Joker.shop.georgia@gmail.com";

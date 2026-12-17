@@ -33,7 +33,7 @@ export function SignInForm() {
   };
 
   return (
-    <div className="space-y-4 rounded-[2rem] border border-border bg-white p-8 shadow-soft">
+    <div className="space-y-4 rounded-3xl border border-border bg-white p-8 shadow-soft">
       <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" />
       <Input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Password" />
       {error ? <p className="text-sm text-red-600">{error}</p> : null}

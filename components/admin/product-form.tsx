@@ -532,7 +532,7 @@ export function ProductForm({
         </label>
       </div>
 
-      <div className="rounded-[1.75rem] border border-black/[0.06] bg-[#faf7f2] p-5">
+      <div className="rounded-[1.75rem] border border-black/[0.06] bg-[#f5f6f8] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-slate-950">{messages.productForm.imagesTitle}</p>
@@ -608,7 +608,7 @@ export function ProductForm({
         )}
       </div>
 
-      <div className="rounded-[1.75rem] border border-[#b98b52]/20 bg-[#fbf6ee] p-5">
+      <div className="rounded-[1.75rem] border border-[#5b4cf5]/20 bg-[#f5f6f8] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-slate-950">{messages.productForm.discountTitle}</p>
@@ -675,7 +675,7 @@ export function ProductForm({
           <Textarea rows={3} placeholder={placeholders.descriptionEn} value={form.seoDescriptionEn} onChange={(event) => setForm({ ...form, seoDescriptionEn: event.target.value })} />
         </Field>
       </div>
-      <div className="space-y-3 rounded-[1.75rem] border border-black/[0.06] bg-[#faf7f2] p-5">
+      <div className="space-y-3 rounded-[1.75rem] border border-black/[0.06] bg-[#f5f6f8] p-5">
         <div>
           <p className="text-sm font-semibold text-slate-950">{messages.productForm.specsTitle}</p>
           <p className="mt-1 text-xs text-slate-500">{messages.productForm.specsHelp}</p>
