@@ -123,7 +123,7 @@ export const getFeaturedContent = unstable_cache(
     const [featuredProducts, trendingProducts, categories] = await Promise.all([
       prisma.product.findMany({
         where: { featured: true, published: true },
-        take: 4,
+        take: 10, // home hero carousel
         orderBy: [{ topProduct: "desc" }, { updatedAt: "desc" }],
         include: { category: true }
       }),

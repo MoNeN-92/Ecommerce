@@ -13,17 +13,14 @@ import {
   Sun,
   Truck
 } from "lucide-react";
+import { HeroCarousel } from "@/components/home/hero-carousel";
 import { ProductGrid } from "@/components/product/product-grid";
-import { SaleBadge } from "@/components/product/sale-badge";
 import { JsonLd } from "@/components/seo/json-ld";
 import { InstallmentBankLogo } from "@/components/shared/installment-bank-logo";
-import { RemoteImage } from "@/components/ui/remote-image";
-import { estimateMonthlyPayment } from "@/lib/installment-banks";
 import { getFeaturedContent } from "@/lib/services/catalog";
 import { normalizeLocale } from "@/lib/i18n/config";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { SITE_NAME, SITE_PHONE, SITE_PHONE_DISPLAY, SITE_URL } from "@/lib/site";
-import { formatCurrency, getLocaleCurrency } from "@/lib/utils";
 
 export const revalidate = 300;
 
@@ -182,9 +179,9 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   const { locale } = await params;
   const normalized = normalizeLocale(locale);
   const c = COPY[normalized];
-  const currency = getLocaleCurrency(normalized);
   const content = await getFeaturedContent(normalized);
-  const spotlight = content.featuredProducts[0] ?? content.trendingProducts[0];
+  // Carousel: products marked "featured" in the admin; falls back to the newest products.
+  const carousel = content.featuredProducts.length ? content.featuredProducts : content.trendingProducts.slice(0, 5);
   const deals = content.featuredProducts.filter((product) => product.compareAtPrice && product.compareAtPrice > product.price);
 
   return (
@@ -238,43 +235,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             </div>
           </div>
 
-          {spotlight ? (
-            <Link href={`/${normalized}/product/${spotlight.slug}`} className="group relative block">
-              <div className="beam absolute -left-24 top-1/2 h-[140%] w-[140%] -translate-y-1/2 opacity-70" aria-hidden="true" />
-              <div className="relative overflow-hidden rounded-3xl bg-white/[0.04] p-3 ring-1 ring-white/10 backdrop-blur">
-                <div className="relative overflow-hidden rounded-2xl bg-ink-800">
-                  <SaleBadge price={spotlight.price} compareAtPrice={spotlight.compareAtPrice} />
-                  <RemoteImage
-                    src={spotlight.image}
-                    alt={spotlight.name}
-                    width={820}
-                    height={620}
-                    sizes="(max-width: 1024px) 100vw, 45vw"
-                    className="aspect-[4/3] w-full object-cover transition duration-700 group-hover:scale-[1.03]"
-                    priority
-                  />
-                </div>
-                <div className="flex items-end justify-between gap-4 px-2 pb-1 pt-4">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{spotlight.brand}</p>
-                    <p className="mt-1 truncate text-lg font-semibold text-white">{spotlight.name}</p>
-                    {spotlight.installmentAvailable ? (
-                      <p className="mt-1 text-sm text-slate-400">
-                        {normalized === "ka" ? c.perMonth : "Installments"} ~{formatCurrency(estimateMonthlyPayment(spotlight.price), currency)}
-                        {c.from}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-2xl font-bold text-white">{formatCurrency(spotlight.price, currency)}</p>
-                    {spotlight.compareAtPrice ? (
-                      <p className="text-sm text-slate-500 line-through">{formatCurrency(spotlight.compareAtPrice, currency)}</p>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            </Link>
-          ) : null}
+          {carousel.length ? <HeroCarousel products={carousel} locale={normalized} /> : null}
         </div>
 
         {/* Trust strip */}

@@ -105,6 +105,15 @@ button {
   color: transparent;
 }
 
+@keyframes carousel-progress {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
