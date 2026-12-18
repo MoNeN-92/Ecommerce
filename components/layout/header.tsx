@@ -4,6 +4,7 @@ import { Phone, Truck } from "lucide-react";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { SearchBox } from "@/components/layout/search-box";
 import { HeaderActions } from "@/components/layout/header-actions";
+import { AccountLink } from "@/components/layout/account-link";
 import { MobileMenu } from "@/components/layout/mobile-menu";
 import { SiteLogo } from "@/components/shared/site-logo";
 import { getSessionRole, isAdminLike } from "@/lib/auth/roles";
@@ -72,6 +73,9 @@ export function Header({ locale, session }: { locale: "ka" | "en"; session: Sess
           <div className="ml-auto flex items-center gap-2 xl:ml-0">
             <div className="hidden md:block">
               <LanguageSwitcher locale={locale} />
+            </div>
+            <div className="hidden lg:block">
+              <AccountLink locale={locale} session={session} />
             </div>
             <HeaderActions locale={locale} />
             <MobileMenu locale={locale} session={session} />
