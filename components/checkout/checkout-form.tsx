@@ -15,7 +15,7 @@ import { trackEvent } from "@/lib/analytics/track";
 import { DEFAULT_INSTALLMENT_BANK, estimateMonthlyPayment } from "@/lib/installment-banks";
 import { loadBogSdk } from "@/lib/payments/bog-sdk";
 import { cn, formatCurrency, getLocaleCurrency } from "@/lib/utils";
-import { useCartStore } from "@/store/cart-store";
+import { estimateLineTotal, useCartStore } from "@/store/cart-store";
 
 type PaymentMethod = "card" | "installment" | "cash";
 
@@ -399,7 +399,12 @@ export function CheckoutForm({
                 <p className="line-clamp-2 text-sm font-medium text-ink">{item.name}</p>
                 <p className="text-xs text-slate-500">× {item.quantity}</p>
               </div>
-              <p className="shrink-0 text-sm font-semibold text-ink">{formatCurrency(item.price * item.quantity, currency)}</p>
+              <p className="shrink-0 text-right text-sm font-semibold text-ink">
+                {formatCurrency(estimateLineTotal(item), currency)}
+                {item.bundlePrice != null && item.bundleQuantity ? (
+                  <span className="block text-[11px] font-medium text-green-700">{ka ? "ერთად ყიდვის ფასი" : "Bundle price"}</span>
+                ) : null}
+              </p>
             </li>
           ))}
         </ul>

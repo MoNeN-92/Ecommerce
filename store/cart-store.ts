@@ -17,8 +17,17 @@ type CartState = {
 const initialPricing = { subtotal: 0, shipping: 0, discount: 0, total: 0, count: 0 };
 
 /** Instant client-side estimate; the server response from /api/cart replaces it. */
+export function estimateLineTotal(item: CartLineItem) {
+  // Keep the last server-confirmed bundle units; the next /api/cart sync corrects everything.
+  if (item.bundlePrice != null && item.bundleQuantity) {
+    const bundled = Math.min(item.bundleQuantity, item.quantity);
+    return bundled * item.bundlePrice + (item.quantity - bundled) * item.price;
+  }
+  return item.price * item.quantity;
+}
+
 function localPricing(items: CartLineItem[]) {
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const subtotal = items.reduce((sum, item) => sum + estimateLineTotal(item), 0);
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
   return { subtotal, shipping: 0, discount: 0, total: subtotal, count };
 }

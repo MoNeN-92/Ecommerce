@@ -4,6 +4,8 @@ import { Banknote, CalendarClock, ChevronRight, PhoneCall, Truck } from "lucide-
 import { ProductSharePanel } from "@/components/product/product-share-panel";
 import { JsonLd } from "@/components/seo/json-ld";
 import { ProductActions } from "@/components/product/product-actions";
+import { AccessoryPicker } from "@/components/product/accessory-picker";
+import { getAccessoryOffers } from "@/lib/services/bundles";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductGrid } from "@/components/product/product-grid";
 import { estimateMonthlyPayment, MAX_INSTALLMENT_MONTHS } from "@/lib/installment-banks";
@@ -41,7 +43,10 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
     notFound();
   }
 
-  const related = await getRelatedProducts(normalized, product.slug, product.categorySlug);
+  const [related, accessories] = await Promise.all([
+    getRelatedProducts(normalized, product.slug, product.categorySlug),
+    getAccessoryOffers(product.id, normalized)
+  ]);
   const installmentEstimate = estimateMonthlyPayment(product.price);
   const currency = getLocaleCurrency(normalized);
   const ka = normalized === "ka";
@@ -145,7 +150,10 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
           </div>
 
           <div className="mt-6">
-            <ProductActions product={product} locale={normalized} trackView />
+            {product.stock > 0 ? <AccessoryPicker productId={product.id} offers={accessories} locale={normalized} /> : null}
+            <div className={accessories.length && product.stock > 0 ? "mt-4" : undefined}>
+              <ProductActions product={product} locale={normalized} trackView accessories={accessories} />
+            </div>
           </div>
 
           <ul className="mt-6 divide-y divide-border rounded-2xl border border-border bg-white">
@@ -227,7 +235,7 @@ export default async function ProductPage({ params }: { params: Promise<{ locale
       ) : null}
 
       {/* Mobile sticky buy bar */}
-      <ProductActions product={product} locale={normalized} variant="sticky" />
+      <ProductActions product={product} locale={normalized} variant="sticky" accessories={accessories} />
       <JsonLd
         data={[
           {

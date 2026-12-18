@@ -130,6 +130,25 @@ model Product {
   orderItems         OrderItem[]
   reviews            Review[]
   wishlistItems      WishlistItem[]
+  accessoryOffers    ProductAccessory[] @relation("BundleMain")
+  bundledIn          ProductAccessory[] @relation("BundleAccessory")
+}
+
+/// "Buy together" offer: when `product` (e.g. a projector) is in the cart, `accessory`
+/// (screen, stand, HDMI cable…) costs `bundlePrice` instead of its normal price.
+/// Bought alone, the accessory keeps its normal price.
+model ProductAccessory {
+  id          String   @id @default(cuid())
+  productId   String
+  accessoryId String
+  bundlePrice Decimal  @db.Decimal(10, 2)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  product     Product  @relation("BundleMain", fields: [productId], references: [id], onDelete: Cascade)
+  accessory   Product  @relation("BundleAccessory", fields: [accessoryId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, accessoryId])
+  @@index([accessoryId])
 }
 
 model Address {

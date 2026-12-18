@@ -40,7 +40,18 @@ export function CartList({ locale }: { locale: "ka" | "en" }) {
             <Link href={`/${locale}/product/${item.slug}`} className="line-clamp-2 font-semibold text-ink">
               {item.name}
             </Link>
-            <p className="mt-1 text-sm font-bold text-ink">{formatCurrency(item.price, getLocaleCurrency(locale))}</p>
+            {item.bundlePrice != null && item.bundleQuantity ? (
+              <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
+                <span className="font-bold text-ink">{formatCurrency(item.bundlePrice, getLocaleCurrency(locale))}</span>
+                <span className="text-xs text-slate-400 line-through">{formatCurrency(item.price, getLocaleCurrency(locale))}</span>
+                <span className="rounded-md bg-green-100 px-1.5 py-0.5 text-[11px] font-semibold text-green-700">
+                  {ka ? "ერთად ყიდვის ფასი" : "Bundle price"}
+                  {item.bundleQuantity < item.quantity ? ` × ${item.bundleQuantity}` : ""}
+                </span>
+              </p>
+            ) : (
+              <p className="mt-1 text-sm font-bold text-ink">{formatCurrency(item.price, getLocaleCurrency(locale))}</p>
+            )}
             <div className="mt-auto flex items-center justify-between pt-3">
               <div className="inline-flex items-center rounded-xl border border-border">
                 <button

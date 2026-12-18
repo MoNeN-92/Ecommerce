@@ -45,6 +45,11 @@ export type CartLineItem = {
   price: number;
   compareAtPrice?: number | null;
   stock: number;
+  /** "Buy together" price — set by the server only while the main product is in the cart */
+  bundlePrice?: number | null;
+  bundleQuantity?: number;
+  /** Server-computed line total (includes bundle pricing) */
+  lineTotal?: number;
 };
 
 export type CartPricing = {

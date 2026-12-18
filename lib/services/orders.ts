@@ -9,6 +9,7 @@ import { manualInvoiceSchema } from "@/lib/validators/admin-orders";
 import { checkoutSchema } from "@/lib/validators/checkout";
 import { generateConfirmationToken, generateOrderNumber } from "@/lib/utils";
 import { DELIVERY_FEE } from "@/lib/site";
+import { computeBundles } from "@/lib/services/bundles";
 
 /** Cart pricing runs before the city is known — assume Tbilisi (the free, most common case). */
 function isTbilisi(city?: string | null) {
@@ -53,23 +54,39 @@ export async function priceCartItems(items: { productId: string; quantity: numbe
     })
     .filter(Boolean);
 
-  const subtotal = lines.reduce((sum, line) => sum + line!.price * line!.quantity, 0);
-  const discount = lines.reduce((sum, line) => {
-    const compareAt = line!.compareAtPrice ?? line!.price;
-    return sum + Math.max(compareAt - line!.price, 0) * line!.quantity;
+  // "Buy together" prices for accessories, only while their main product is in the cart.
+  const validLines = lines.filter(Boolean) as NonNullable<(typeof lines)[number]>[];
+  const bundles = await computeBundles(validLines);
+  const pricedLines = validLines.map((line) => {
+    const bundle = bundles.get(line.productId);
+    return {
+      ...line,
+      bundlePrice: bundle?.bundlePrice ?? null,
+      bundleQuantity: bundle?.bundleQuantity ?? 0,
+      bundleParts: bundle?.parts ?? [],
+      lineTotal: bundle?.lineTotal ?? Math.round(line.price * line.quantity * 100) / 100
+    };
+  });
+
+  const subtotal = pricedLines.reduce((sum, line) => sum + line.lineTotal, 0);
+  const discount = pricedLines.reduce((sum, line) => {
+    const compareAt = line.compareAtPrice ?? line.price;
+    const saleSavings = Math.max(compareAt - line.price, 0) * line.quantity;
+    const bundleSavings = line.bundlePrice !== null ? (line.price - line.bundlePrice) * line.bundleQuantity : 0;
+    return sum + saleSavings + bundleSavings;
   }, 0);
   // Delivery fee comes from lib/site.ts (Tbilisi is free). The old template charged 15 GEL under 150 GEL.
   const shipping = isTbilisi(city) ? DELIVERY_FEE.TBILISI : DELIVERY_FEE.REGIONS;
   const total = subtotal + shipping;
 
   return {
-    items: lines,
+    items: pricedLines,
     pricing: {
       subtotal,
       discount,
       shipping,
       total,
-      count: lines.reduce((count, line) => count + line!.quantity, 0)
+      count: pricedLines.reduce((count, line) => count + line.quantity, 0)
     }
   };
 }
@@ -156,20 +173,40 @@ export async function createOrder(input: unknown, userId?: string | null) {
         shippingAddressId: shippingAddress.id,
         billingAddressId: billingAddress.id,
         items: {
-          create: normalizedItems.map((line) => {
+          // A line with bundle-priced units is split in two: bundled units at the bundle price
+          // (compareAtPrice = normal price, so the invoice shows the saving) and the rest at normal price.
+          create: normalizedItems.flatMap((line) => {
             const product = productMap.get(line.productId)!;
-            return {
+            const base = {
               product: { connect: { id: line.productId } },
               nameKa: product.nameKa,
               nameEn: product.nameEn,
               slug: product.slug,
               sku: product.sku,
-              unitPrice: decimal(line.price),
-              compareAtPrice: line.compareAtPrice ? decimal(line.compareAtPrice) : null,
-              quantity: line.quantity,
               image: line.image,
               specsSnapshot: (product.specs ?? {}) as Prisma.InputJsonValue
             };
+            const parts = [];
+            for (const part of line.bundleParts) {
+              parts.push({
+                ...base,
+                nameKa: `${product.nameKa} (ერთად ყიდვის ფასი)`,
+                nameEn: `${product.nameEn} (bundle price)`,
+                unitPrice: decimal(part.unitPrice),
+                compareAtPrice: decimal(line.price),
+                quantity: part.quantity
+              });
+            }
+            const regularQuantity = line.quantity - (line.bundlePrice !== null ? line.bundleQuantity : 0);
+            if (regularQuantity > 0) {
+              parts.push({
+                ...base,
+                unitPrice: decimal(line.price),
+                compareAtPrice: line.compareAtPrice ? decimal(line.compareAtPrice) : null,
+                quantity: regularQuantity
+              });
+            }
+            return parts;
           })
         }
       }
