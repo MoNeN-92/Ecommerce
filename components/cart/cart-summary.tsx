@@ -30,8 +30,8 @@ export function CartSummary({ locale }: { locale: "ka" | "en" }) {
         </div>
         {pricing.discount > 0 ? (
           <div className="flex justify-between text-green-700">
-            <dt>{ka ? "ფასდაკლება" : "Discount"}</dt>
-            <dd>-{formatCurrency(pricing.discount, currency)}</dd>
+            <dt>{ka ? "ფასდაკლებით დაზოგე" : "You save"}</dt>
+            <dd>{formatCurrency(pricing.discount, currency)}</dd>
           </div>
         ) : null}
         <div className="flex justify-between border-t border-border pt-3 text-base font-bold text-ink">

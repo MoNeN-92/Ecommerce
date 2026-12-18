@@ -410,8 +410,8 @@ export function CheckoutForm({
           </div>
           {pricing.discount > 0 ? (
             <div className="flex justify-between text-green-700">
-              <dt>{ka ? "ფასდაკლება" : "Discount"}</dt>
-              <dd>-{formatCurrency(pricing.discount, currency)}</dd>
+              <dt>{ka ? "ფასდაკლებით დაზოგე" : "You save"}</dt>
+              <dd>{formatCurrency(pricing.discount, currency)}</dd>
             </div>
           ) : null}
           <div className="flex justify-between pt-1 text-lg font-bold text-ink">

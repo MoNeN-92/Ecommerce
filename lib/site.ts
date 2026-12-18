@@ -14,3 +14,12 @@ export const SITE_ADDRESS_EN = "4 Dokis Lane";
 export const SUPPORTED_LOCALES = ["ka", "en"] as const;
 export const DEFAULT_LOCALE = "ka";
 export const CURRENCY = "GEL";
+
+/**
+ * Delivery fee in GEL (added to the order total and sent to the bank).
+ * Tbilisi: free, as promised on the site. Change REGIONS if regional delivery should cost extra.
+ */
+export const DELIVERY_FEE = {
+  TBILISI: 0,
+  REGIONS: 0
+} as const;

@@ -8,12 +8,20 @@ import { getBogReceipt, isBogConfigured } from "@/lib/payments/providers/bog";
 import { manualInvoiceSchema } from "@/lib/validators/admin-orders";
 import { checkoutSchema } from "@/lib/validators/checkout";
 import { generateConfirmationToken, generateOrderNumber } from "@/lib/utils";
+import { DELIVERY_FEE } from "@/lib/site";
+
+/** Cart pricing runs before the city is known — assume Tbilisi (the free, most common case). */
+function isTbilisi(city?: string | null) {
+  if (!city) return true;
+  const value = city.trim().toLowerCase();
+  return value === "tbilisi" || value === "თბილისი";
+}
 
 function decimal(value: number) {
   return new Prisma.Decimal(value.toFixed(2));
 }
 
-export async function priceCartItems(items: { productId: string; quantity: number }[]) {
+export async function priceCartItems(items: { productId: string; quantity: number }[], city?: string | null) {
   const products = await prisma.product.findMany({
     where: {
       id: { in: items.map((item) => item.productId) },
@@ -50,7 +58,8 @@ export async function priceCartItems(items: { productId: string; quantity: numbe
     const compareAt = line!.compareAtPrice ?? line!.price;
     return sum + Math.max(compareAt - line!.price, 0) * line!.quantity;
   }, 0);
-  const shipping = subtotal >= 150 ? 0 : 15;
+  // Delivery fee comes from lib/site.ts (Tbilisi is free). The old template charged 15 GEL under 150 GEL.
+  const shipping = isTbilisi(city) ? DELIVERY_FEE.TBILISI : DELIVERY_FEE.REGIONS;
   const total = subtotal + shipping;
 
   return {
@@ -67,7 +76,7 @@ export async function priceCartItems(items: { productId: string; quantity: numbe
 
 export async function createOrder(input: unknown, userId?: string | null) {
   const parsed = checkoutSchema.parse(input);
-  const priced = await priceCartItems(parsed.items);
+  const priced = await priceCartItems(parsed.items, parsed.shippingAddress.city);
   const confirmationToken = generateConfirmationToken();
 
   if (!priced.items.length) {
