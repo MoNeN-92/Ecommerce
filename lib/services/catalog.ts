@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { unstable_cache } from "next/cache";
+import { CATALOG_TAG } from "@/lib/cache";
 import { prisma } from "@/lib/db/prisma";
 import { normalizeImageList, normalizeImageUrl } from "@/lib/images";
 import type { Locale } from "@/lib/i18n/config";
@@ -56,7 +57,7 @@ export const getCategories = unstable_cache(
     }));
   },
   ["categories"],
-  { revalidate: 300 }
+  { revalidate: 300, tags: [CATALOG_TAG] }
 );
 
 export async function listProducts(locale: Locale, query: Record<string, string | string[] | undefined>) {
@@ -152,7 +153,7 @@ export const getFeaturedContent = unstable_cache(
     };
   },
   ["featured-content"],
-  { revalidate: 300 }
+  { revalidate: 300, tags: [CATALOG_TAG] }
 );
 
 export async function getProductBySlug(locale: Locale, slug: string): Promise<ProductDetailItem | null> {

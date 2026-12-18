@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { requireAdmin } from "@/lib/auth/session";
+import { refreshCatalog } from "@/lib/cache";
 import { prisma } from "@/lib/db/prisma";
 import { categorySchema } from "@/lib/validators/catalog";
 
@@ -52,6 +53,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       data: parsed.data
     });
 
+    refreshCatalog();
     return NextResponse.json(category);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -70,6 +72,7 @@ export async function DELETE(_: Request, { params }: { params: Promise<{ id: str
       where: { id }
     });
 
+    refreshCatalog();
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {

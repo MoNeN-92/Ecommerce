@@ -41,6 +41,11 @@ export function AdminDeleteButton({
         return;
       }
 
+      // e.g. a product used in orders gets archived (hidden) instead of deleted — tell the admin.
+      if (data?.archived && data?.message) {
+        window.alert(data.message);
+      }
+
       router.refresh();
     } catch {
       window.alert(fallbackError);

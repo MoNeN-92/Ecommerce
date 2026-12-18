@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { requireAdmin } from "@/lib/auth/session";
+import { refreshCatalog } from "@/lib/cache";
 import { prisma } from "@/lib/db/prisma";
 import { resolveProductIdentifiers } from "@/lib/services/product-identifiers";
 import { productSchema } from "@/lib/validators/catalog";
@@ -107,6 +108,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       data: parsed.data
     });
 
+    refreshCatalog();
     return NextResponse.json(product);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -128,11 +130,22 @@ export async function DELETE(_: Request, { params }: { params: Promise<{ id: str
     where: { productId: id }
   });
 
+  // Orders and invoices keep a reference to the product, so it can't be removed without
+  // breaking order history. Instead it is archived: hidden from the shop, carousel and search.
   if (orderItemCount > 0) {
-    return NextResponse.json(
-      { message: "This product is linked to orders or invoices and cannot be deleted" },
-      { status: 409 }
-    );
+    await prisma.product.update({
+      where: { id },
+      data: { published: false, featured: false, topProduct: false }
+    });
+    refreshCatalog();
+
+    return NextResponse.json({
+      success: true,
+      archived: true,
+      message:
+        "პროდუქტი გამოყენებულია შეკვეთებში/ინვოისებში, ამიტომ არ წაიშალა — ის დაიმალა საიტიდან (გამოუქვეყნებელია). " +
+        "This product is used in orders/invoices, so it was hidden from the shop instead of deleted."
+    });
   }
 
   try {
@@ -140,11 +153,12 @@ export async function DELETE(_: Request, { params }: { params: Promise<{ id: str
       where: { id }
     });
 
+    refreshCatalog();
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
       return NextResponse.json(
-        { message: "This product is linked to other records and cannot be deleted" },
+        { message: "პროდუქტი სხვა ჩანაწერებთანაა დაკავშირებული და ვერ წაიშალა. / This product is linked to other records and cannot be deleted." },
         { status: 409 }
       );
     }

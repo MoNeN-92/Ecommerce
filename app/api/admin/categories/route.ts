@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { requireAdmin } from "@/lib/auth/session";
+import { refreshCatalog } from "@/lib/cache";
 import { prisma } from "@/lib/db/prisma";
 import { categorySchema } from "@/lib/validators/catalog";
 
@@ -58,6 +59,7 @@ export async function POST(request: Request) {
       data: parsed.data
     });
 
+    refreshCatalog();
     return NextResponse.json(category, { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

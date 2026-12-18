@@ -32,7 +32,19 @@ export default async function AdminProductsPage({
           {products.map((product) => (
             <div key={product.id} className="flex items-center justify-between rounded-2xl border border-border p-4">
               <div>
-                <p className="font-semibold text-slate-950">{locale === "en" ? product.nameEn : product.nameKa}</p>
+                <p className="flex flex-wrap items-center gap-2 font-semibold text-slate-950">
+                  {locale === "en" ? product.nameEn : product.nameKa}
+                  {!product.published ? (
+                    <span className="rounded-md bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                      {locale === "en" ? "Hidden" : "დამალულია"}
+                    </span>
+                  ) : null}
+                  {product.featured ? (
+                    <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                      {locale === "en" ? "Carousel" : "კარუსელში"}
+                    </span>
+                  ) : null}
+                </p>
                 <p className="text-sm text-slate-500">
                   {locale === "en" ? product.category.nameEn : product.category.nameKa} · {product.brand} · {product.stock} {messages.products.inStock}
                 </p>
